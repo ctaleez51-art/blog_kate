@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5노드 CI·staging 재생</title>
+<style>
+:root{--bg:#f7f6f2;--card:#fff;--text:#22211f;--muted:#6b6a65;--line:#dcdad2;--on:#2f6fdb;--on-bg:#e6efff;--ok:#2e7d32;--ok-bg:#e7f4e8;--bad:#c62828;--bad-bg:#fdecec;--wait:#a86b00;--wait-bg:#fff3dc}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b1a;--card:#262624;--text:#eceae4;--muted:#a3a19a;--line:#3d3c38;--on:#7aa7ff;--on-bg:#1f2c45;--ok:#7bc47f;--ok-bg:#1e3320;--bad:#ff8a80;--bad-bg:#3a1f1f;--wait:#f0b54a;--wait-bg:#3a2e16}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.6;overflow:hidden}
+main{max-width:1200px;height:100vh;margin:0 auto;padding:16px 16px;display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr);gap:0 20px}
+.head{grid-column:1 / -1}
+.left{min-height:0;overflow:auto;padding-right:4px}
+.side{min-height:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.side h2{font-size:14px;font-weight:600;margin:0;padding:10px 12px;border-bottom:1px solid var(--line)}
+@media (max-width:860px){main{grid-template-columns:1fr;grid-template-rows:auto auto minmax(0,1fr);gap:12px 0}.left{overflow:visible}}
+h1{font-size:22px;font-weight:600;margin:0 0 4px}
+.sub{color:var(--muted);font-size:14px;margin:0 0 20px}
+.lanes{display:flex;align-items:center;gap:6px;margin-bottom:20px;flex-wrap:wrap}
+.lane{flex:1;min-width:110px;text-align:center;padding:12px 6px;border:1px solid var(--line);border-radius:12px;background:var(--card);transition:all .25s}
+.lane b{display:block;font-size:15px}
+.lane span{font-size:12px;color:var(--muted)}
+.lane.on{border-color:var(--on);background:var(--on-bg);transform:translateY(-3px)}
+.lane.on.ok{border-color:var(--ok);background:var(--ok-bg)}
+.lane.on.bad{border-color:var(--bad);background:var(--bad-bg)}
+.lane.on.wait{border-color:var(--wait);background:var(--wait-bg)}
+.arrow{color:var(--muted);font-size:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px;min-height:150px}
+.meta{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.b-ok{background:var(--ok-bg);color:var(--ok)}.b-bad{background:var(--bad-bg);color:var(--bad)}.b-wait{background:var(--wait-bg);color:var(--wait)}.b-info{background:var(--on-bg);color:var(--on)}
+.step{font-size:18px;font-weight:600;margin:10px 0 6px}
+.action{font-size:16px;margin:0 0 12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;border:1px solid var(--line);border-radius:8px;padding:2px 8px;color:var(--muted)}
+.controls{display:flex;gap:8px;align-items:center;margin:16px 0 8px;flex-wrap:wrap}
+button{font:inherit;font-size:14px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
+button:hover{border-color:var(--on)}
+button.primary{background:var(--on);color:#fff;border-color:var(--on)}
+input[type=range]{flex:1;min-width:160px}
+.count{font-size:13px;color:var(--muted);min-width:64px;text-align:right}
+.list{flex:1;min-height:0;overflow-y:auto}
+.row{display:grid;grid-template-columns:44px 96px 1fr;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer;align-items:center}
+.row:hover{background:var(--on-bg)}
+.row.cur{background:var(--on-bg);font-weight:600}
+.row .t{color:var(--muted)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--muted)}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}.dot.wait{background:var(--wait)}
+@media (max-width:640px){.arrow{display:none}.lane{min-width:calc(33% - 6px)}.row{grid-template-columns:44px 84px 1fr}}
+</style>
+</head>
+<body>
+<main>
+<div class="head">
+<h1>5노드 CI 테스트와 staging 실습 재생</h1>
+<p class="sub">2026-12-03 · 기록된 이벤트를 순서대로 다시 봅니다. 위의 다섯 칸 중 지금 일한 곳에 불이 들어옵니다.</p>
+</div>
+
+<div class="left">
+<div class="lanes" id="lanes"></div>
+
+<div class="card" id="card"></div>
+
+<div class="controls">
+  <button id="first" title="처음">⏮ 처음</button>
+  <button id="prev" title="이전">◀ 이전</button>
+  <button id="play" class="primary">▶ 재생</button>
+  <button id="next" title="다음">다음 ▶</button>
+  <button id="last" title="끝">끝 ⏭</button>
+  <input type="range" id="bar" min="0" value="0">
+  <span class="count" id="count"></span>
+</div>
+</div>
+
+<div class="side">
+<h2>전체 기록 (최근 시각이 위)</h2>
+<div class="list" id="list"></div>
+</div>
+</main>
+
+<script>
+const EVENTS = [
+{"time":"2026-12-03T12:30:35","step":"1스텝 들어가며","actor":"내 PC","action":"교안 읽기, 관문 4개(테스트·CI·staging·브랜치 보호/배포 승인) 확인","value":{}},
+{"time":"2026-12-03T12:32:19","step":"2스텝 시작 상태 확인","actor":"내 PC","action":"시작 상태 확인: 서비스 주소 나옴, 저장소 변수 5개, deploy.yml 있음, 최근 deploy 실행 성공(✓)","value":{"저장소변수":5,"최근배포소요":"1m46s"}},
+{"time":"2026-12-03T12:36:11","step":"2스텝 1단계 로컬 테스트","actor":"내 PC","action":"pytest 설치 후 템플릿 테스트 실행: 10개 모두 통과","value":{"passed":10,"failed":0,"걸린시간초":11.8}},
+{"time":"2026-12-03T13:06:03","step":"2스텝 1단계 테스트 추가","actor":"내 PC","action":"약속 시각 테스트(E07) 추가 후 실행: 11개 모두 통과","value":{"passed":11,"failed":0,"걸린시간초":11.86}},
+{"time":"2026-12-03T13:52:14","step":"2스텝 1단계 버그 넣기","actor":"내 PC","action":"try/timezone 브랜치에 시간대 버그 패치 적용 후 한국 시간으로 테스트: 버그가 있는데도 11개 통과","value":{"passed":11,"failed":0,"걸린시간초":21.87,"시간대":"한국"}},
+{"time":"2026-12-03T13:57:16","step":"2스텝 1단계 되돌리기","actor":"내 PC","action":"버그 되돌리고 main으로 돌아와 try/timezone 브랜치 삭제","value":{}},
+{"time":"2026-12-03T14:04:15","step":"2스텝 2단계 PR 올리기","actor":"GitHub PR","action":"add-reminder-test 브랜치에 테스트 파일 1개 커밋·push, main으로 가는 PR #8 생성","value":{"PR":8,"바뀐파일":1,"추가줄":13}},
+{"time":"2026-12-03T14:09:38","step":"2스텝 2단계 머지","actor":"GitHub PR","action":"PR #8 머지, main에 테스트 파일 들어감","value":{"PR":8}},
+{"time":"2026-12-03T14:09:38","step":"2스텝 2단계 자동 배포","actor":"production","action":"main 머지로 자동 배포 실행, 성공","value":{"걸린시간":"1m45s"}},
+{"time":"2026-12-03T14:11:24","step":"3스텝 CI 붙이기","actor":"GitHub PR","action":"add-ci 브랜치에 ci.yml 커밋, PR #9 생성","value":{"PR":9}},
+{"time":"2026-12-03T14:11:24","step":"3스텝 CI 첫 실행","actor":"Actions","action":"PR #9에서 CI test 체크 통과 (UTC, Ubuntu, Python 3.13)","value":{"passed":11,"걸린시간":"22s"}},
+{"time":"2026-12-03T14:29:30","step":"3스텝 CI 머지","actor":"GitHub PR","action":"PR #9 머지, main에 ci.yml 들어감","value":{"PR":9}},
+{"time":"2026-12-03T14:29:30","step":"3스텝 버그 PR","actor":"GitHub PR","action":"시간대 버그를 PR #10으로 올림","value":{"PR":10}},
+{"time":"2026-12-03T14:29:30","step":"3스텝 CI가 버그를 잡음","actor":"Actions","action":"UTC 러너에서 CI 실패: 약속 시각 08:00이어야 할 자리에 17:00","value":{"passed":10,"failed":1,"기대":"08:00","실제":"17:00"}},
+{"time":"2026-12-03T14:41:16","step":"3스텝 확인용 PR 닫기","actor":"GitHub PR","action":"확인용 PR #10 머지 없이 닫고 브랜치 삭제","value":{"PR":10}},
+{"time":"2026-12-03T14:53:07","step":"4스텝 1단계 키","actor":"내 PC","action":"staging 키: 새 키 없이 production과 같은 시크릿 llm-api-key 사용하기로 함(사용자 결정)","value":{}},
+{"time":"2026-12-03T14:53:07","step":"4스텝 2단계 staging 만들기","actor":"staging","action":"friend-agent-staging 서비스 처음 생성, 화면에 '테스트 환경 (staging)' 배너 확인","value":{"revision":"friend-agent-staging-00001-wlr","최대인스턴스":1,"ENV":"staging"}},
+{"time":"2026-12-03T15:59:10","step":"4스텝 3단계 GitHub 환경","actor":"GitHub PR","action":"GitHub 환경 staging·production 생성, production 승인자 지정, 환경별 SERVICE·ENV 변수 입력","value":{"환경":2,"승인자":"ctaleez51-art","관리자우회":"켜짐"}},
+{"time":"2026-12-03T16:03:41","step":"4스텝 4단계 staging 브랜치","actor":"내 PC","action":"main에서 staging 브랜치 만들어 올림","value":{}},
+{"time":"2026-12-03T16:03:41","step":"4스텝 4단계 배포 워크플로 PR","actor":"GitHub PR","action":"envs 브랜치에서 deploy.yml을 두 환경용으로 바꿔 staging으로 PR #11, CI test 통과","value":{"PR":11,"test":"pass","걸린시간":"16s"}},
+{"time":"2026-12-03T16:16:40","step":"4스텝 5단계 staging 머지","actor":"GitHub PR","action":"PR #11을 staging에 머지","value":{"PR":11}},
+{"time":"2026-12-03T16:16:40","step":"4스텝 5단계 staging 배포","actor":"staging","action":"새 deploy 워크플로: test 통과 후 staging 환경으로 friend-agent-staging만 배포, production은 그대로","value":{"commit":"6cfdcb5"}},
+{"time":"2026-12-03T16:36:56","step":"4스텝 6단계 main 머지","actor":"GitHub PR","action":"staging→main PR #12 생성, 체크 모두 통과 후 main에 머지(staging 브랜치 유지)","value":{"PR":12}},
+{"time":"2026-12-03T16:36:56","step":"4스텝 6단계 승인 대기","actor":"Actions","action":"main deploy 실행: test 통과 후 production 배포가 승인 대기","value":{"run":47059300156}},
+{"time":"2026-12-03T16:41:49","step":"4스텝 6단계 production 배포","actor":"production","action":"사용자가 production 배포 승인, friend-agent가 main 커밋으로 바뀌고 ENV=production 적용","value":{"commit":"95a67a8","env":"production","전체소요":"5m 0s","배포":"2m 9s"}},
+{"time":"2026-12-03T16:51:11","step":"5스텝 브랜치 보호 걸기","actor":"GitHub PR","action":"main·staging 브랜치 보호: PR 필수, test 체크 필수, 관리자에게도 적용","value":{"브랜치":2,"필수체크":"test","리뷰승인수":0}},
+{"time":"2026-12-03T16:51:11","step":"5스텝 직접 push 거절","actor":"내 PC","action":"main에 직접 git push 시도 → GH006 보호 규칙으로 거절, 커밋은 되돌림","value":{"결과":"rejected"}},
+{"time":"2026-12-03T17:10:26","step":"6스텝 문제 A","actor":"Actions","action":"문제 A(위기 표현 판정) PR #13: CI 실패, 109 안내 없음, 머지 막힘, 닫음","value":{"PR":13,"failed":1,"머지":"BLOCKED"}},
+{"time":"2026-12-03T17:10:26","step":"6스텝 문제 B","actor":"Actions","action":"문제 B(날씨 키워드) PR #14: CI 실패, 날씨 도구 안 고름, 머지 막힘, 닫음","value":{"PR":14,"failed":1,"머지":"BLOCKED"}},
+{"time":"2026-12-03T17:10:26","step":"6스텝 문제 C","actor":"Actions","action":"문제 C(시간대) PR #15: CI 실패, 머지 막힘","value":{"PR":15,"failed":1,"머지":"BLOCKED"}},
+{"time":"2026-12-03T17:28:34","step":"6스텝 문제 D 발견","actor":"staging","action":"문제 D: 보내기 버튼 숨기는 PR #16, CI 통과 후 staging 머지·배포, staging에서 버튼 사라짐 확인","value":{"PR":16,"test":"pass","버튼":"숨김"}},
+{"time":"2026-12-03T17:28:34","step":"6스텝 문제 D 되돌리기","actor":"staging","action":"되돌리기 PR #17 staging 머지·배포, 버튼 복구. main으로는 보내지 않음","value":{"PR":17,"버튼":"복구"}}
+];
+
+const LANES = [
+  {id:"내 PC", desc:"코드 고치기·테스트"},
+  {id:"GitHub PR", desc:"PR·머지·설정"},
+  {id:"Actions", desc:"자동 테스트·배포"},
+  {id:"staging", desc:"연습용 서버"},
+  {id:"production", desc:"진짜 서버"}
+];
+
+function status(e){
+  const v = e.value || {};
+  if ((v.failed||0) > 0 || v["결과"]==="rejected" || v["버튼"]==="숨김") return "bad";
+  if (e.step.includes("승인 대기")) return "wait";
+  if (e.step.includes("버그 넣기")) return "wait";
+  if (v.passed || v.test==="pass" || e.action.includes("성공") || e.action.includes("통과") || e.action.includes("복구")) return "ok";
+  return "info";
+}
+const LABEL = {ok:"잘 됨", bad:"걸림/실패", wait:"주의", info:"진행"};
+const NOTE = {
+  "2스텝 1단계 버그 넣기":"버그가 있는데 내 PC(한국 시간)에서는 통과 → 내 PC 테스트만으로는 못 잡음",
+  "3스텝 CI가 버그를 잡음":"같은 버그를 UTC로 도는 GitHub 러너는 잡음 → CI가 필요한 이유",
+  "4스텝 6단계 승인 대기":"main에 들어와도 사람이 승인해야 진짜 서버가 바뀜",
+  "5스텝 직접 push 거절":"PR을 건너뛰는 길이 막힘",
+  "6스텝 문제 C":"3스텝과 같은 버그지만 이번에는 머지 버튼까지 막힘",
+  "6스텝 문제 D 발견":"테스트는 통과했지만 사람이 staging을 열어 봐야 보이는 문제"
+};
+
+const lanesEl = document.getElementById("lanes");
+LANES.forEach((l,i)=>{
+  if(i) { const a=document.createElement("span"); a.className="arrow"; a.textContent="→"; lanesEl.appendChild(a); }
+  const d=document.createElement("div"); d.className="lane"; d.dataset.id=l.id;
+  d.innerHTML=`<b>${l.id}</b><span>${l.desc}</span>`; lanesEl.appendChild(d);
+});
+
+const listEl=document.getElementById("list");
+EVENTS.map((e,i)=>[e,i]).reverse().forEach(([e,i])=>{
+  const r=document.createElement("div"); r.className="row"; r.dataset.i=i;
+  r.innerHTML=`<span class="t">${e.time.slice(11,16)}</span><span class="who"><i class="dot ${status(e)}"></i>${e.actor}</span><span>${e.step}</span>`;
+  r.onclick=()=>{stop();show(i)}; listEl.appendChild(r);
+});
+
+const bar=document.getElementById("bar"); bar.max=EVENTS.length-1;
+let cur=0, timer=null;
+
+function show(i, scroll){
+  cur=Math.max(0,Math.min(EVENTS.length-1,i));
+  const e=EVENTS[cur], s=status(e);
+  document.querySelectorAll(".lane").forEach(el=>{
+    el.className="lane"+(el.dataset.id===e.actor?" on "+s:"");
+  });
+  const chips=Object.entries(e.value||{}).map(([k,v])=>`<span class="chip">${k}: ${v}</span>`).join("");
+  const note=NOTE[e.step]?`<p class="action" style="color:var(--muted);font-size:14px;margin-top:10px">💡 ${NOTE[e.step]}</p>`:"";
+  document.getElementById("card").innerHTML=
+    `<div class="meta"><span>${e.time.replace("T"," ").slice(0,16)}</span><span>· ${e.actor}</span><span class="badge b-${s}">${LABEL[s]}</span></div>
+     <div class="step">${e.step}</div><p class="action">${e.action}</p><div class="chips">${chips}</div>${note}`;
+  bar.value=cur;
+  document.getElementById("count").textContent=`${cur+1} / ${EVENTS.length}`;
+  document.querySelectorAll(".row").forEach(r=>{
+    const on=+r.dataset.i===cur; r.classList.toggle("cur",on);
+    if(on && scroll!==false) r.scrollIntoView({block:"nearest"});
+  });
+}
+function stop(){ if(timer){clearInterval(timer);timer=null;document.getElementById("play").textContent="▶ 재생";} }
+function play(){
+  if(timer){stop();return;}
+  if(cur>=EVENTS.length-1) show(0);
+  document.getElementById("play").textContent="⏸ 멈춤";
+  timer=setInterval(()=>{ if(cur>=EVENTS.length-1){stop();return;} show(cur+1); },1800);
+}
+document.getElementById("first").onclick=()=>{stop();show(0)};
+document.getElementById("prev").onclick=()=>{stop();show(cur-1)};
+document.getElementById("next").onclick=()=>{stop();show(cur+1)};
+document.getElementById("last").onclick=()=>{stop();show(EVENTS.length-1)};
+document.getElementById("play").onclick=play;
+bar.oninput=()=>{stop();show(+bar.value)};
+show(0, false);
+</script>
+</body>
+</html>

@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<!-- [Claude 추가] 8노드 실습 내용을 식당 비유(eli5)로 움직여 보여 주는 모션 페이지. 실제 기록 재생이 아니라 원리 설명용 그림. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>8노드 무중단 배포 — 식당으로 보는 모션</title>
+<style>
+  :root { --bg:#faf7f2; --ink:#1f2937; --sub:#6b7280; --line:#e5e1d8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+  .wrap { max-width:1000px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .lead { color:var(--sub); font-size:14px; margin:0 0 14px; }
+  .stage { background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  svg { display:block; width:100%; height:auto; }
+  .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:12px 0 6px; }
+  button { font:inherit; font-size:14px; padding:7px 12px; border-radius:8px; border:1px solid #d6d0c4;
+           background:#fff; cursor:pointer; }
+  button:hover { background:#f3efe7; }
+  button.play { background:#1f2937; color:#fff; border-color:#1f2937; min-width:84px; }
+  .dots { display:flex; gap:6px; margin-left:auto; }
+  .dot { width:26px; height:26px; border-radius:50%; border:1px solid #d6d0c4; background:#fff;
+         font-size:12px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+  .dot.on { background:#1f2937; color:#fff; border-color:#1f2937; }
+  .prog { height:4px; background:#ece7dd; border-radius:2px; overflow:hidden; }
+  .prog > div { height:100%; width:0; background:#1f2937; }
+  .cap { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px 18px; margin-top:12px; }
+  .cap h2 { font-size:18px; margin:0 0 8px; }
+  .cap ul { margin:0; padding-left:20px; line-height:1.7; font-size:15px; }
+  .now { margin-top:10px; padding:8px 12px; background:#fff7e0; border-radius:8px; font-size:15px; min-height:38px; }
+  .now b { color:#b45309; }
+  .cmd { margin-top:8px; font-size:13px; color:var(--sub); }
+  .cmd code { background:#f3efe7; padding:2px 6px; border-radius:4px; color:var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>8노드 무중단 배포 — 식당으로 보는 모션</h1>
+  <p class="lead">실습에서 한 일을 식당 그림으로 움직여 봅니다. 실제 기록을 재생하는 것이 아니라 원리를 보여 주는 그림입니다.</p>
+
+  <div class="stage"><svg id="svg" viewBox="0 0 960 520"></svg></div>
+
+  <div class="bar">
+    <button id="bFirst">⏮ 처음</button>
+    <button id="bPrev">◀ 이전</button>
+    <button id="bPlay" class="play">▶ 재생</button>
+    <button id="bNext">다음 ▶</button>
+    <button id="bLast">끝 ⏭</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <div class="prog"><div id="prog"></div></div>
+
+  <div class="cap">
+    <h2 id="cTitle"></h2>
+    <ul id="cLines"></ul>
+    <div class="now" id="cNow"></div>
+    <div class="cmd" id="cCmd"></div>
+  </div>
+</div>
+
+<script>
+// ───────── 색과 자리 ─────────
+const C = { blue:'#3b82f6', green:'#16a34a', v1:'#64748b', v2:'#9333ea', red:'#dc2626', ink:'#1f2937' };
+const DOOR = { x:60, y:250 }, NGX = { x:300, y:250 };
+const KX = 620, KW = 150, KH = 78;
+
+// ───────── 상태 ─────────
+let S = null;          // 장면 상태
+let sceneIdx = 0, playing = false, last = 0;
+
+function K(id, label, color, o = {}) {
+  return Object.assign({ id, label, color, inMemo:true, weight:1, down:false, alive:true,
+                         building:false, avoid:false, ejected:false, notebook:undefined }, o);
+}
+function freshState() {
+  return { t:0, bi:0, kitchens:[], customers:[], bubbles:[], strip:[], rr:0,
+           spawning:true, spawnGap:0.5, spawnAcc:0, wait:'long', retry:false,
+           flash:-9, say:'', memoExtra:null, ledgerVisible:false, ledger:null, mode:'inside',
+           closed:false, recipe:false, guard:false, knockUntil:-9 };
+}
+const kit = id => S.kitchens.find(k => k.id === id);
+
+// ───────── 손님 움직임 ─────────
+function go(c, x, y, dur, next) { c.fx = c.x; c.fy = c.y; c.tx = x; c.ty = y; c.dur = dur; c.p = 0; c.next = next; c.moving = true; }
+
+function spawn(me = false) {
+  const c = { x:DOOR.x, y:DOOR.y, color: me ? '#f59e0b' : '#94a3b8', me, alpha:1, r: me ? 11 : 7 };
+  S.customers.push(c);
+  go(c, NGX.x, NGX.y, 0.9, arriveNginx);
+}
+function choose(exclude) {
+  const cands = S.kitchens.filter(k => k.inMemo && !k.down && !k.avoid && k !== exclude);
+  const seq = [];
+  cands.forEach(k => { for (let i = 0; i < k.weight; i++) seq.push(k); });
+  if (!seq.length) return null;
+  return seq[(S.rr++) % seq.length];
+}
+function kPos(k) {
+  const ks = S.kitchens, n = ks.length, i = ks.indexOf(k);
+  const ys = n === 1 ? [250] : n === 2 ? [170, 330] : [120, 250, 380];
+  return { x:KX, y:ys[i] };
+}
+function arriveNginx(c) {
+  const k = choose(c.from);
+  if (!k) { fail(c); return; }
+  const p = kPos(k);
+  go(c, p.x - 10, p.y, 0.9, cc => arriveKitchen(cc, k));
+}
+function arriveKitchen(c, k) {
+  if (k.alive && !k.building) {
+    c.color = k.color; c.moving = false; c.served = true; c.fade = 0.7;
+    S.strip.push(k.color); if (S.strip.length > 36) S.strip.shift();
+    if (c.me) {
+      const has = S.mode === 'outside' ? S.ledger : k.notebook;
+      const p = kPos(k);
+      bubble(p.x + 20, p.y - 58, has ? `약속: ${has} ✓` : '약속이 없어요?!', has ? C.green : C.red, 2.2);
+    }
+  } else {
+    c.moving = false; c.waiting = S.wait === 'short' ? 0.8 : 2.6; c.waitK = k;
+  }
+}
+function fail(c) {
+  c.color = C.red; S.strip.push(C.red); if (S.strip.length > 36) S.strip.shift();
+  go(c, DOOR.x, DOOR.y + 40, 1.0, cc => { cc.fade = 0.4; cc.served = true; });
+}
+function bubble(x, y, text, color = C.ink, life = 2) { S.bubbles.push({ x, y, text, color, until: S.t + life }); }
+function reload() { S.flash = S.t; }
+function knock(ok, n) {
+  S.knockUntil = S.t + 0.6;
+  bubble(470, 470, ok ? '똑똑 → 네!' : `똑똑 → …대답 없음 (${n})`, ok ? C.green : C.red, 1.4);
+}
+
+// ───────── 장면 ─────────
+const SCENES = [
+{
+  title:'0. 등장인물',
+  lines:['손님(점)이 문으로 들어옵니다. 손님 하나 = 요청 하나입니다.',
+         '안내원(Nginx)은 자기 메모를 보고 손님을 어느 주방으로 보낼지 정합니다.',
+         '주방(blue·green)은 음식을 만드는 곳, 실습의 컨테이너입니다.'],
+  cmd:'안내원 메모 = <code>default.conf</code>, 주방 = <code>docker run</code>으로 띄운 컨테이너',
+  dur:8,
+  setup(){ S.kitchens = [K('blue','blue 주방',C.blue), K('green','green 주방',C.green,{inMemo:false})]; },
+  beats:[{at:0, say:'메모에 blue만 적혀 있어서, 손님은 모두 blue 주방으로 갑니다.'}]
+},
+{
+  title:'1. 메모 한 줄로 주방 바꾸기',
+  lines:['green 주방을 미리 차려 두고, 안내원 메모만 blue → green으로 고칩니다.',
+         'reload는 안내원이 메모를 다시 읽는 것뿐입니다. 가게 문은 닫지 않습니다.',
+         '이미 blue로 가던 손님은 blue에서 마저 먹고, 새 손님부터 green으로 갑니다.'],
+  cmd:'실습: <code>default.conf</code>에서 blue → green 고치고 <code>nginx -s reload</code>',
+  dur:11,
+  setup(){ S.kitchens = [K('blue','blue 주방',C.blue), K('green','green 주방',C.green,{inMemo:false})]; },
+  beats:[
+    {at:0, say:'지금은 blue로만 갑니다. green은 차려만 두었습니다.'},
+    {at:4, say:'메모를 green으로 고치고 reload! 안내원이 메모를 다시 읽습니다.',
+     fn(){ kit('blue').inMemo=false; kit('green').inMemo=true; reload(); }},
+    {at:7.5, say:'빨간 점(돌아간 손님) 없이 green으로 넘어갔습니다.'}
+  ]
+},
+{
+  title:'2. 3 : 1로 나눠 보내기',
+  lines:['메모의 blue 옆에 weight=3을 적으면, 손님 4명 중 3명은 blue, 1명은 green으로 갑니다.',
+         '새 주방에 손님을 조금만 먼저 보내 보는 방법입니다.'],
+  cmd:'실습: <code>server blue:8080 weight=3;</code> + <code>server green:8080;</code>',
+  dur:9,
+  setup(){ S.kitchens = [K('blue','blue 주방',C.blue,{weight:3}), K('green','green 주방',C.green)]; },
+  beats:[{at:0, say:'아래 줄을 보면 파랑 셋에 초록 하나꼴로 쌓입니다.'}]
+},
+{
+  title:'3. 주방이 갑자기 쓰러지면',
+  lines:['green이 쓰러져도 안내원은 바로 모릅니다. 손님을 보내 놓고, 손님은 한참 기다리다 돌아갑니다(빨간 점).',
+         '메모에 "1초만 기다려 보고 안 되면 다른 주방으로"를 적으면, 손님은 잠깐 기다렸다가 blue로 다시 안내됩니다.'],
+  cmd:'실습: <code>docker stop green</code>, 그다음 <code>proxy_connect_timeout 1s;</code>를 넣고 다시',
+  dur:24,
+  setup(){ S.kitchens = [K('blue','blue 주방',C.blue,{weight:3}), K('green','green 주방',C.green)]; },
+  beats:[
+    {at:0, say:'blue 3 : green 1로 나눠 보내는 중입니다.'},
+    {at:3, say:'green이 쓰러졌습니다. 안내원은 아직 몰라서 계속 green으로 보냅니다.',
+     fn(){ kit('green').alive=false; const p=kPos(kit('green')); bubble(p.x+10,p.y+62,'💥 green 쓰러짐',C.red,2.5); }},
+    {at:11, say:'한참 지나서야 안내원이 green을 피하기 시작합니다. 그사이 빨간 점이 여럿 생겼습니다.',
+     fn(){ kit('green').avoid=true; }},
+    {at:14, say:'다시 해 봅니다. 이번엔 메모에 "1초만 기다리기"를 적었습니다.',
+     fn(){ const g=kit('green'); g.alive=true; g.avoid=false; S.retry=true; S.wait='short';
+           S.memoExtra='proxy_connect_timeout 1s;'; reload(); }},
+    {at:16.5, say:'또 쓰러졌습니다. 손님은 1초 기다려 보고 바로 blue로 다시 갑니다. 빨간 점이 안 생깁니다.',
+     fn(){ kit('green').alive=false; const p=kPos(kit('green')); bubble(p.x+10,p.y+62,'💥 green 쓰러짐',C.red,2.5); }}
+  ]
+},
+{
+  title:'4. 장부는 주방 밖에',
+  lines:['장부가 주방 안에 있으면, 주방을 바꾸거나 다시 지을 때 약속이 안 보이거나 사라집니다.',
+         '장부를 식당 밖(Supabase)에 두면, 어느 주방이 손님을 받아도, 주방을 다시 지어도 약속이 그대로입니다.'],
+  cmd:'실습: <code>.env</code>에서 <code>STORAGE=memory</code> → <code>STORAGE=supabase</code>',
+  dur:24,
+  setup(){ S.spawning=false; S.kitchens=[K('blue','blue 주방',C.blue,{notebook:'물 마시기'}),
+                                         K('green','green 주방',C.green,{inMemo:false,notebook:null})]; },
+  beats:[
+    {at:0, say:'장부가 주방 안에 있습니다. blue 장부에만 "물 마시기" 약속이 적혀 있습니다.'},
+    {at:0.4, fn(){ spawn(true); }},
+    {at:3.2, say:'green으로 바꾸면? green 장부는 비어 있어서 약속이 안 보입니다.',
+     fn(){ kit('blue').inMemo=false; kit('green').inMemo=true; reload(); }},
+    {at:3.6, fn(){ spawn(true); }},
+    {at:6.6, say:'blue로 되돌리면 약속이 다시 보입니다.',
+     fn(){ kit('blue').inMemo=true; kit('green').inMemo=false; reload(); }},
+    {at:7.0, fn(){ spawn(true); }},
+    {at:9.8, say:'blue 주방을 다시 지으면(restart) 안에 있던 장부가 같이 사라집니다.',
+     fn(){ const b=kit('blue'); b.building=true; b.notebook=null; }},
+    {at:11, fn(){ kit('blue').building=false; spawn(true); }},
+    {at:13.6, say:'이번엔 장부를 식당 밖(Supabase)에 둡니다. 두 주방 모두 같은 장부를 봅니다.',
+     fn(){ S.mode='outside'; S.ledgerVisible=true; S.ledger='물 마시기'; }},
+    {at:14.2, fn(){ spawn(true); }},
+    {at:17, say:'green으로 바꿔도 약속이 보입니다.',
+     fn(){ kit('blue').inMemo=false; kit('green').inMemo=true; reload(); }},
+    {at:17.4, fn(){ spawn(true); }},
+    {at:19.8, say:'blue를 다시 지어도 장부는 밖에 있으니 약속이 그대로입니다.',
+     fn(){ kit('blue').building=true; kit('blue').inMemo=true; kit('green').inMemo=false; reload(); }},
+    {at:20.8, fn(){ kit('blue').building=false; spawn(true); }}
+  ]
+},
+{
+  title:'5. 레시피 한 장으로 가게 다시 짓기 (과제1)',
+  lines:['compose.yaml은 가게 레시피입니다. 주방 둘과 안내원을 어떻게 차릴지 한 장에 적었습니다.',
+         'down으로 가게를 통째로 헐고 up으로 다시 지어도 똑같은 가게가 나옵니다. 장부는 밖에 있어 그대로입니다.',
+         '다시 지은 뒤에도 주방 바꾸기는 여전히 메모 한 줄 + reload입니다.'],
+  cmd:'실습: <code>docker compose down</code> → <code>docker compose up -d</code>',
+  dur:14,
+  setup(){ S.recipe=true; S.ledgerVisible=true; S.ledger='물 마시기'; S.mode='outside';
+           S.kitchens=[K('blue','blue 주방',C.blue), K('green','green 주방',C.green,{inMemo:false})]; },
+  beats:[
+    {at:0, say:'레시피대로 차린 가게가 손님을 받고 있습니다.'},
+    {at:3, say:'docker compose down: 안내원과 주방을 모두 헐었습니다. 장부만 밖에 남아 있습니다.',
+     fn(){ S.closed=true; S.spawning=false; }},
+    {at:5.5, say:'docker compose up: 레시피 한 장대로 다시 짓습니다.',
+     fn(){ S.closed=false; S.kitchens.forEach(k=>k.building=true); }},
+    {at:6.6, fn(){ S.kitchens.forEach(k=>k.building=false); }},
+    {at:7, say:'똑같은 가게로 다시 문을 열었습니다.', fn(){ S.spawning=true; }},
+    {at:10, say:'바꾸기는 여전히 메모 한 줄 + reload입니다.',
+     fn(){ kit('blue').inMemo=false; kit('green').inMemo=true; reload(); }}
+  ]
+},
+{
+  title:'6. 주방 셋을 하나씩 바꾸기 (과제2, 롤링 배포)',
+  lines:['주방 세 곳이 손님을 나눠 받습니다. 새 메뉴(v2)로 바꿀 때 한꺼번에 닫지 않습니다.',
+         '한 곳에 "휴업" 팻말(down)을 걸고 → 그 주방만 새로 짓고 → 팻말을 뗍니다. 이걸 세 번 합니다.',
+         '그동안 손님은 열린 두 곳으로 가서 끊기지 않습니다. 아래 줄에서 회색(v1)과 보라(v2)가 섞이다가 보라만 남습니다.'],
+  cmd:'실습: <code>server app1:8080 down;</code> → reload → app1을 v2로 → <code>down</code> 떼고 reload',
+  dur:22,
+  setup(){ S.kitchens=[1,2,3].map(i=>K('app'+i,`app${i} · v1`,C.v1)); },
+  beats:(()=>{ const b=[{at:0, say:'세 주방 모두 옛 메뉴(v1)입니다.'}];
+    [0,1,2].forEach(i=>{ const base=2+i*5.5, id='app'+(i+1);
+      b.push({at:base, say:`${id}에 "휴업" 팻말을 걸고 reload. 손님은 나머지 두 곳으로만 갑니다.`,
+              fn(){ kit(id).down=true; reload(); }});
+      b.push({at:base+1.2, say:`손님이 안 오는 ${id}만 헐고 v2로 새로 짓습니다.`, fn(){ kit(id).building=true; }});
+      b.push({at:base+3, fn(){ const k=kit(id); k.building=false; k.color=C.v2; k.label=`${id} · v2`; }});
+      b.push({at:base+4, say:`팻말을 떼고 reload. ${id}도 새 메뉴로 손님을 받습니다.`, fn(){ kit(id).down=false; reload(); }});
+    });
+    b.push({at:19, say:'세 곳 모두 v2입니다. 빨간 점은 한 번도 없었습니다.'});
+    return b; })()
+},
+{
+  title:'7. 경비원 세우기 (과제3, 능동 헬스 체크)',
+  lines:['안내원은 손님을 보내 봐야 주방이 쓰러진 걸 압니다.',
+         '경비원은 2초마다 green 문을 두드립니다. 두 번 연속 대답이 없으면 메모에서 green을 지우고 reload합니다.',
+         '손님을 보내기 전에 막으니 돌아가는 손님이 훨씬 줄어듭니다. 다만 두 번 확인하는 동안 간 손님은 못 막습니다.'],
+  cmd:'실습: <code>python scripts/health_guard.py</code> 켜 두고 <code>docker stop green</code>',
+  dur:15,
+  setup(){ S.guard=true; S.kitchens=[K('blue','blue 주방',C.blue,{weight:3}), K('green','green 주방',C.green)]; },
+  beats:[
+    {at:0, say:'경비원이 2초마다 green 문을 두드립니다.'},
+    {at:1, fn(){ knock(true); }}, {at:3, fn(){ knock(true); }}, {at:5, fn(){ knock(true); }},
+    {at:6.2, say:'green이 쓰러졌습니다. 안내원은 아직 모릅니다.',
+     fn(){ kit('green').alive=false; const p=kPos(kit('green')); bubble(p.x+10,p.y+62,'💥 green 쓰러짐',C.red,2.5); }},
+    {at:7, say:'경비원: 대답 없음 1번째. 한 번 더 확인합니다.', fn(){ knock(false,1); }},
+    {at:9, say:'경비원: 대답 없음 2번째!', fn(){ knock(false,2); }},
+    {at:9.4, say:'경비원이 메모에서 green을 지우고 reload. 이제 손님은 green으로 안 갑니다.',
+     fn(){ const g=kit('green'); g.inMemo=false; g.ejected=true; reload(); bubble(330,120,'메모에서 green 뺌!',C.red,2.2); }},
+    {at:12, say:'빨간 점은 두 번 확인하는 짧은 사이에 간 손님뿐입니다.'}
+  ]
+}
+];
+
+// ───────── 장면 진행 ─────────
+function enter(i) {
+  sceneIdx = Math.max(0, Math.min(SCENES.length - 1, i));
+  S = freshState();
+  SCENES[sceneIdx].setup();
+  applyBeats();
+  drawCaption(); drawDots(); render();
+}
+function applyBeats() {
+  const beats = SCENES[sceneIdx].beats;
+  while (S.bi < beats.length && beats[S.bi].at <= S.t) {
+    const b = beats[S.bi++];
+    if (b.fn) b.fn();
+    if (b.say) { S.say = b.say; drawNow(); }
+  }
+}
+function step(dt) {
+  S.t += dt;
+  applyBeats();
+  if (S.spawning) { S.spawnAcc += dt; if (S.spawnAcc >= S.spawnGap) { S.spawnAcc = 0; spawn(); } }
+  for (const c of S.customers) {
+    if (c.moving) {
+      c.p = Math.min(1, c.p + dt / c.dur);
+      const e = c.p < .5 ? 2*c.p*c.p : 1 - Math.pow(-2*c.p + 2, 2) / 2;
+      c.x = c.fx + (c.tx - c.fx) * e; c.y = c.fy + (c.ty - c.fy) * e;
+      if (c.p >= 1) { c.moving = false; const n = c.next; c.next = null; n && n(c); }
+    } else if (c.waiting !== undefined) {
+      c.waiting -= dt;
+      if (c.waiting <= 0) {
+        const k = c.waitK; delete c.waiting; delete c.waitK;
+        if (S.retry) { c.from = k; go(c, NGX.x, NGX.y, 0.6, arriveNginx); }
+        else fail(c);
+      }
+    }
+    if (c.served && !c.moving) { c.fade -= dt; c.alpha = Math.max(0, c.fade / 0.7); }
+  }
+  S.customers = S.customers.filter(c => !(c.served && !c.moving && c.fade <= 0));
+  S.bubbles = S.bubbles.filter(b => b.until > S.t);
+  const sc = SCENES[sceneIdx];
+  if (S.t >= sc.dur) {
+    if (sceneIdx < SCENES.length - 1) enter(sceneIdx + 1);
+    else { S.t = sc.dur; setPlaying(false); }
+  }
+}
+function loop(ts) {
+  const dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
+  if (playing) { step(dt); render(); }
+  requestAnimationFrame(loop);
+}
+
+// ───────── 그리기 ─────────
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function tw(s, size) { let w = 0; for (const ch of s) w += ch.charCodeAt(0) > 255 ? size : size * 0.58; return w; }
+
+function render() {
+  const o = [];
+  const fl = S.t - S.flash < 0.8;
+  const dim = S.closed ? 0.12 : 1;
+  // 문
+  o.push(`<g><rect x="30" y="200" width="60" height="100" rx="8" fill="#f3efe7" stroke="#cfc6b6"/>
+    <text x="60" y="258" text-anchor="middle" font-size="30">🚪</text>
+    <text x="60" y="322" text-anchor="middle" font-size="14" font-weight="700">손님 입구</text>
+    <text x="60" y="340" text-anchor="middle" font-size="12" fill="#6b7280">손님 = 요청</text></g>`);
+  // 길
+  o.push(`<line x1="90" y1="250" x2="270" y2="250" stroke="#ece7dd" stroke-width="10" stroke-linecap="round"/>`);
+  S.kitchens.forEach(k => { const p = kPos(k);
+    o.push(`<line x1="330" y1="250" x2="${p.x}" y2="${p.y}" stroke="${k.inMemo&&!k.down&&!k.avoid?'#e7e2d8':'#f4f1ea'}" stroke-width="8" stroke-linecap="round"/>`); });
+  // 안내원
+  o.push(`<g opacity="${dim}">
+    ${fl ? `<circle cx="${NGX.x}" cy="${NGX.y}" r="${44 + (S.t - S.flash) * 30}" fill="none" stroke="#f59e0b" stroke-width="3" opacity="${1 - (S.t - S.flash) / 0.8}"/>` : ''}
+    <circle cx="${NGX.x}" cy="${NGX.y}" r="36" fill="#fff7e0" stroke="#f59e0b" stroke-width="2"/>
+    <text x="${NGX.x}" y="${NGX.y + 11}" text-anchor="middle" font-size="32">🧑‍💼</text>
+    <text x="${NGX.x}" y="${NGX.y + 58}" text-anchor="middle" font-size="14" font-weight="700">안내원</text>
+    <text x="${NGX.x}" y="${NGX.y + 75}" text-anchor="middle" font-size="12" fill="#6b7280">Nginx</text>
+    ${fl ? `<text x="${NGX.x}" y="${NGX.y - 46}" text-anchor="middle" font-size="13" font-weight="700" fill="#b45309">reload! 메모 다시 읽기</text>` : ''}
+  </g>`);
+  // 메모
+  const memo = [];
+  S.kitchens.forEach(k => {
+    if (k.inMemo || k.ejected || k.down) {
+      const line = `server ${k.id}:8080${k.weight > 1 ? ' weight=' + k.weight : ''}${k.down ? ' down' : ''};`;
+      memo.push({ text: k.ejected ? '# ' + line : line, color: k.ejected ? '#9ca3af' : (k.down ? C.red : k.color), strike: k.ejected });
+    }
+  });
+  if (S.memoExtra) memo.push({ text:S.memoExtra, color:'#b45309' });
+  const mh = 44 + memo.length * 20;
+  o.push(`<g opacity="${dim}"><rect x="200" y="${150 - mh}" width="210" height="${mh}" rx="8" fill="${fl?'#fff1c2':'#fffdf6'}" stroke="#e6d9b8"/>
+    <text x="214" y="${150 - mh + 22}" font-size="13" font-weight="700">📝 안내원 메모</text>
+    ${memo.map((m, i) => `<text x="214" y="${150 - mh + 44 + i * 20}" font-size="13" font-family="Consolas,monospace" fill="${m.color}" ${m.strike?'text-decoration="line-through"':''}>${esc(m.text)}</text>`).join('')}
+  </g>`);
+  // 레시피
+  if (S.recipe) o.push(`<g><rect x="30" y="380" width="200" height="84" rx="8" fill="#eef6ff" stroke="#bfd7f2"/>
+    <text x="44" y="402" font-size="13" font-weight="700">📜 레시피 compose.yaml</text>
+    <text x="44" y="422" font-size="12" fill="#374151">· blue 주방 · green 주방</text>
+    <text x="44" y="440" font-size="12" fill="#374151">· 안내원(Nginx) · 길(bg-lab)</text>
+    <text x="44" y="458" font-size="12" fill="#6b7280">이 한 장으로 몇 번이든 다시 짓기</text></g>`);
+  // 장부
+  if (S.ledgerVisible) {
+    S.kitchens.forEach(k => { const p = kPos(k);
+      o.push(`<line x1="${p.x + KW}" y1="${p.y}" x2="830" y2="250" stroke="#c4b5fd" stroke-width="2" stroke-dasharray="5 5" opacity="${dim}"/>`); });
+    o.push(`<g><rect x="830" y="196" width="112" height="108" rx="10" fill="#f5f3ff" stroke="#a78bfa" stroke-width="2"/>
+      <text x="886" y="228" text-anchor="middle" font-size="26">📚</text>
+      <text x="886" y="250" text-anchor="middle" font-size="13" font-weight="700">장부</text>
+      <text x="886" y="266" text-anchor="middle" font-size="11" fill="#6b7280">Supabase (가게 밖)</text>
+      <text x="886" y="288" text-anchor="middle" font-size="12" fill="#5b21b6">${esc(S.ledger || '')}</text></g>`);
+  }
+  // 주방
+  S.kitchens.forEach(k => {
+    const p = kPos(k), y0 = p.y - KH / 2;
+    const off = !k.inMemo && !k.ejected;
+    let fill = '#fff', stroke = k.color, dash = '', status = '';
+    if (!k.alive) { fill = '#1f2937'; stroke = '#111827'; status = '💤 쓰러짐'; }
+    else if (k.building) { dash = 'stroke-dasharray="6 5"'; status = '🔨 새로 짓는 중'; }
+    else if (off) status = '메모에 없음 (대기)';
+    const op = S.closed ? 0.12 : (off || k.ejected ? 0.45 : 1);
+    o.push(`<g opacity="${op}">
+      <rect x="${p.x}" y="${y0}" width="${KW}" height="${KH}" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="3" ${dash}/>
+      <rect x="${p.x}" y="${y0}" width="${KW}" height="22" rx="10" fill="${k.alive ? k.color : '#111827'}"/>
+      <rect x="${p.x}" y="${y0 + 12}" width="${KW}" height="10" fill="${k.alive ? k.color : '#111827'}"/>
+      <text x="${p.x + KW / 2}" y="${y0 + 16}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${esc(k.label)}</text>
+      <text x="${p.x + 22}" y="${y0 + 56}" font-size="26">${k.alive ? '🍳' : '🌑'}</text>
+      <text x="${p.x + 56}" y="${y0 + 50}" font-size="12" fill="${k.alive ? '#374151' : '#e5e7eb'}">${esc(status)}</text>
+      ${k.notebook !== undefined && S.mode === 'inside' ? `<text x="${p.x + 56}" y="${y0 + 68}" font-size="12" fill="#5b21b6">📒 ${esc(k.notebook || '(빈 장부)')}</text>` : ''}
+    </g>`);
+    if (k.down) o.push(`<g><rect x="${p.x + KW - 58}" y="${y0 - 14}" width="62" height="24" rx="5" fill="${C.red}"/>
+      <text x="${p.x + KW - 27}" y="${y0 + 3}" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">휴업</text></g>`);
+    if (k.avoid) o.push(`<text x="${p.x + KW / 2}" y="${y0 + KH + 18}" text-anchor="middle" font-size="12" fill="${C.red}">안내원이 뒤늦게 피함</text>`);
+  });
+  if (S.closed) o.push(`<text x="560" y="250" text-anchor="middle" font-size="22" font-weight="700" fill="#9ca3af">🏗️ 철거됨 (docker compose down)</text>`);
+  o.push(`<text x="${KX + KW / 2}" y="${S.kitchens.length === 3 ? 448 : 412}" text-anchor="middle" font-size="12" fill="#6b7280">주방 = 컨테이너</text>`);
+  // 경비원
+  if (S.guard) {
+    const g = kit('green');
+    if (S.t < S.knockUntil && g) { const p = kPos(g);
+      o.push(`<line x1="490" y1="420" x2="${p.x}" y2="${p.y + KH / 2}" stroke="#f59e0b" stroke-width="3" stroke-dasharray="6 4"/>`); }
+    o.push(`<g><circle cx="470" cy="420" r="26" fill="#fef3c7" stroke="#f59e0b" stroke-width="2"/>
+      <text x="470" y="430" text-anchor="middle" font-size="26">💂</text>
+      <text x="470" y="462" text-anchor="middle" font-size="13" font-weight="700">경비원 (2초마다 확인)</text></g>`);
+  }
+  // 손님
+  for (const c of S.customers) {
+    const pulse = c.waiting !== undefined ? 2 * Math.sin(S.t * 10) : 0;
+    o.push(`<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${c.r + pulse}" fill="${c.color}" opacity="${c.alpha}" stroke="#fff" stroke-width="1.5"/>`);
+    if (c.me) o.push(`<text x="${c.x.toFixed(1)}" y="${(c.y + 4).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" opacity="${c.alpha}">나</text>`);
+    if (c.waiting !== undefined) o.push(`<text x="${c.x.toFixed(1)}" y="${(c.y - 14).toFixed(1)}" text-anchor="middle" font-size="12">⏳</text>`);
+  }
+  // 말풍선
+  for (const b of S.bubbles) {
+    const w = tw(b.text, 13) + 20;
+    o.push(`<g><rect x="${b.x - w / 2}" y="${b.y - 16}" width="${w}" height="26" rx="13" fill="#fff" stroke="${b.color}" stroke-width="2"/>
+      <text x="${b.x}" y="${b.y + 2}" text-anchor="middle" font-size="13" font-weight="700" fill="${b.color}">${esc(b.text)}</text></g>`);
+  }
+  // 아래 줄: 손님이 받은 것
+  o.push(`<line x1="0" y1="484" x2="960" y2="484" stroke="#eee8dc"/>
+    <text x="20" y="508" font-size="13" fill="#6b7280">손님이 받은 것 →</text>`);
+  S.strip.forEach((col, i) => o.push(`<circle cx="${140 + i * 22}" cy="503" r="8" fill="${col}"/>`));
+  document.getElementById('svg').innerHTML = o.join('');
+  document.getElementById('prog').style.width = (100 * S.t / SCENES[sceneIdx].dur) + '%';
+}
+
+function drawCaption() {
+  const sc = SCENES[sceneIdx];
+  document.getElementById('cTitle').textContent = sc.title;
+  document.getElementById('cLines').innerHTML = sc.lines.map(l => `<li>${esc(l)}</li>`).join('');
+  document.getElementById('cCmd').innerHTML = sc.cmd;
+  drawNow();
+}
+function drawNow() { document.getElementById('cNow').innerHTML = S && S.say ? `<b>지금:</b> ${esc(S.say)}` : ''; }
+function drawDots() {
+  document.getElementById('dots').innerHTML = SCENES.map((_, i) =>
+    `<div class="dot ${i === sceneIdx ? 'on' : ''}" data-i="${i}" title="${esc(SCENES[i].title)}">${i}</div>`).join('');
+}
+function setPlaying(v) { playing = v; document.getElementById('bPlay').textContent = v ? '⏸ 멈춤' : '▶ 재생'; }
+
+document.getElementById('bFirst').onclick = () => enter(0);
+document.getElementById('bPrev').onclick  = () => enter(sceneIdx - 1);
+document.getElementById('bNext').onclick  = () => enter(sceneIdx + 1);
+document.getElementById('bLast').onclick  = () => enter(SCENES.length - 1);
+document.getElementById('bPlay').onclick  = () => {
+  if (!playing && S.t >= SCENES[sceneIdx].dur) enter(sceneIdx);
+  setPlaying(!playing);
+};
+document.getElementById('dots').onclick = e => { const d = e.target.closest('.dot'); if (d) enter(+d.dataset.i); };
+
+enter(0);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<!-- [Claude 추가] 12노드 용어 설명(eli5): 놀이공원 토큰 판매소로 비유해 오늘 나온 말을 한 장씩 넘겨 본다. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>12노드 용어 쉽게 보기 — 놀이공원 토큰 판매소로 비유</title>
+<style>
+  body { margin:0; background:#fffaf0; color:#1f2937; font-family:"Pretendard","Malgun Gothic",sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:20px; margin:0 0 6px; } .lead { color:#6b7280; font-size:14px; margin:0 0 16px; }
+  .card { background:#fff; border:2px solid #fde68a; border-radius:18px; padding:22px; min-height:300px; position:relative; overflow:hidden; }
+  .emoji { font-size:64px; display:inline-block; animation:pop .6s ease; }
+  .word { font-size:22px; font-weight:800; margin:10px 0 2px; } .en { color:#9ca3af; font-size:13px; }
+  .kid { font-size:17px; line-height:1.7; margin:12px 0; } .real { font-size:14px; line-height:1.7; background:#f3f4f6; border-radius:10px; padding:10px 12px; }
+  .bar { display:flex; gap:6px; align-items:center; margin:12px 0; flex-wrap:wrap; }
+  button { font:inherit; font-size:13px; padding:6px 10px; border-radius:8px; border:1px solid #d1d5db; background:#fff; cursor:pointer; }
+  button.on { background:#1f2937; color:#fff; } input[type=range]{ flex:1; }
+  .dots { display:flex; gap:4px; flex-wrap:wrap; } .dot { width:10px; height:10px; border-radius:50%; background:#e5e7eb; cursor:pointer; } .dot.on { background:#f59e0b; }
+  @keyframes pop { 0%{transform:scale(.3) rotate(-20deg);opacity:0} 70%{transform:scale(1.15)} 100%{transform:scale(1);opacity:1} }
+  .slide { animation:in .4s ease; } @keyframes in { from{opacity:0; transform:translateX(30px)} to{opacity:1; transform:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>12노드 용어 쉽게 보기</h1>
+  <p class="lead">AI 친구 서비스를 "놀이공원"이라고 생각해 봅니다. 메시지 하나는 놀이기구 한 번, 크레딧은 놀이기구 토큰입니다. 오늘 한 일은 토큰 값을 정하고, 토큰을 파는 판매소를 여는 것이었습니다.</p>
+  <div class="bar"><button id="first">처음</button><button id="prev">이전</button><button id="play">재생</button><button id="next">다음</button><button id="last">끝</button><input type="range" id="pos" min="0" value="0"></div>
+  <div class="dots" id="dots"></div>
+  <div class="card"><div id="slide"></div></div>
+</div>
+<script>
+const S = [
+ ["🧾","원가","cost per message","놀이기구를 한 번 태울 때 드는 전기값이에요. 손님이 많이 탈수록 전기값도 그만큼 늘어요.","메시지 한 건 평균 0.000479달러(약 0.64원), 열 번째 이후는 약 0.70원. Langfuse 기록 18턴으로 계산했다. 가장 비싼 단계는 도구 선택."],
+ ["🎢","모델 단가","model price","작은 기구(mini)와 큰 기구(4o)는 한 번 태우는 전기값이 달라요. 큰 기구가 더 재밌을 때도 있지만 늘 그런 건 아니에요.","같은 메시지 10개에 gpt-4o-mini 약 5.4원, gpt-4o 약 97.2원(18.1배). 큰 모델이 더 나았던 답은 10개 중 2개라 mini를 그대로 쓰기로 했다."],
+ ["🎟️","무료 한도","free credits","처음 온 손님에게 토큰 몇 개를 공짜로 줘요. 너무 많이 주면 공짜 손님 전기값을 유료 손님이 다 메워야 해요.","가입하면 무료 30개(참조 signup:사용자ID, 한 번만). 계산기에서 손익을 가장 크게 바꾼 건 가격이 아니라 무료 한도였다."],
+ ["📒","크레딧 원장","credit ledger","지갑에 '남은 토큰 7개'라고 숫자만 고쳐 쓰지 않고, 받을 때 +, 쓸 때 − 를 장부에 한 줄씩 적어요. 다 더하면 남은 토큰이에요.","credit_ledger 테이블에 +30 가입, −1 메시지, +100 결제 충전, −100 결제 환불처럼 쌓았다. 잔액은 delta 합계."],
+ ["🏪","서버에서 차감","server-side spend","토큰은 매표소 직원만 뺄 수 있어요. 손님이 '저 토큰 남았어요' 해도 매표소 장부를 봐요.","/api/chat 이 요청을 받자마자 데이터베이스 함수 spend_credit 로 확인과 −1 을 한 번에 한다. 0이면 402 \"크레딧을 다 썼어요\"."],
+ ["🔖","참조 유일","unique ref","영수증마다 번호가 있어서, 같은 번호 영수증으로 토큰을 두 번 받을 수 없어요.","ref 가 유일해서 order:주문번호 +줄, refund:주문번호 −줄은 몇 번 요청해도 한 줄만 쌓였다."],
+ ["💳","결제위젯","payment widget","판매소 옆에 은행(토스)이 빌려준 카드 단말기를 달아요. 카드 번호는 단말기가 받고 판매소는 몰라요.","토스페이먼츠 주문서형 결제 v2. 상품 ID만 서버로 보내고, 금액은 서버의 상품표(1,000원 100개 등)에서 정한다."],
+ ["✅","서버 승인","payment confirm","손님이 '결제했어요' 하고 영수증을 들고 와도 바로 토큰을 주지 않아요. 적어 둔 주문 금액과 영수증 금액을 맞춰 보고, 은행에 '확정해 주세요' 해야 끝나요.","주문을 먼저 저장 → 받은 금액을 저장한 금액과 비교 → 시크릿 키로 승인 API → 승인된 뒤에만 크레딧. 주소의 금액을 100원으로 고치면 승인 API를 부르지 않고 거절."],
+ ["🔁","멱등키","Idempotency-Key","같은 번호표를 두 번 내밀면 은행은 '아까 그거네' 하고 처음 결과를 다시 보여 줘요. 두 번 결제되지 않아요.","승인은 confirm-주문번호, 환불은 refund-주문번호. 성공 페이지를 세 번 새로고침해도 잔액과 원장 +줄은 그대로였다."],
+ ["↩️","부분 취소와 환불","cancel · refund","남은 토큰을 돌려주면 돈을 돌려받아요. 하나도 안 썼고 7일 안이면 전부, 조금 썼으면 남은 만큼에서 수수료를 떼요.","무료 먼저·먼저 산 것부터 사용. 7일 안·안 씀 → 전액, 아니면 남은 크레딧 × 1개 가격 − 10%. 실제로 1,000원 전액 환불, 토스 상태 CANCELED."],
+ ["🌙","대사(대기 주문 정리)","reconciliation","문 닫은 뒤 판매소 장부와 은행 기록을 맞춰 봐요. 계산하다 떠난 손님 주문은 지우고, 돈은 받았는데 토큰을 못 준 손님이 있으면 챙겨 줘요.","Cloud Scheduler 가 매일 새벽 4시에 Cloud Run Job 실행. 30분 지난 대기 주문 1건을 만료로 바꿨다."],
+ ["🔑","시크릿 키","secret key","은행 금고 열쇠는 매표소 안쪽에만 둬요. 손님 쪽 창구(화면)에는 절대 두지 않아요.","test_gsk(시크릿)는 .env 와 Secret Manager 에만. 화면과 /api/config 에는 클라이언트 키(test_gck)만. 로그에서 paymentKey 도 지웠다."],
+];
+let i=0, t=null; const pos=document.getElementById("pos"); pos.max=S.length-1;
+const dots=document.getElementById("dots"); S.forEach((_,k)=>{const d=document.createElement("span"); d.className="dot"; d.onclick=()=>show(k); dots.appendChild(d);});
+function show(n){ i=Math.max(0,Math.min(S.length-1,n)); pos.value=i; const s=S[i];
+  document.getElementById("slide").innerHTML=`<div class="slide"><span class="emoji">${s[0]}</span><div class="word">${i+1}. ${s[1]}</div><div class="en">${s[2]}</div><p class="kid">${s[3]}</p><div class="real"><b>오늘 실습에서는</b> ${s[4]}</div></div>`;
+  [...dots.children].forEach((d,k)=>d.className="dot"+(k===i?" on":"")); }
+document.getElementById("first").onclick=()=>show(0); document.getElementById("last").onclick=()=>show(S.length-1);
+document.getElementById("prev").onclick=()=>show(i-1); document.getElementById("next").onclick=()=>show(i+1); pos.oninput=()=>show(+pos.value);
+document.getElementById("play").onclick=function(){ if(t){clearInterval(t);t=null;this.textContent="재생";this.classList.remove("on");return;}
+  if(i>=S.length-1) show(0); this.textContent="멈춤"; this.classList.add("on"); t=setInterval(()=>{ if(i>=S.length-1){document.getElementById("play").click();return;} show(i+1);},3500); };
+show(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<!-- [Claude 추가] 12노드 실습 시각화: 결과/12노드-기록.jsonl(Langfuse 턴 비용, credit_ledger, orders, 실습 메모)을 재생한다. -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>12노드 원가를 계산하고 크레딧 결제 붙이기 — 실습 기록 재생</title>
+<style>
+  :root { --bg:#f7f7f5; --ink:#1f2937; --sub:#6b7280; --line:#e5e7eb; --ok:#16a34a; --bad:#dc2626; --acc:#4f46e5;
+          --c1:#6366f1; --c2:#f59e0b; --c3:#10b981; --c4:#ef4444; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+  .wrap { max-width:1080px; margin:0 auto; padding:20px 16px 48px; }
+  h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:15px; margin:0 0 8px; }
+  .lead { color:var(--sub); font-size:14px; margin:0 0 14px; line-height:1.6; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:12px; }
+  .flow { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .st { flex:1 1 110px; padding:8px 6px; border-radius:10px; border:1px solid var(--line); background:#fafafa; font-size:12.5px; text-align:center; transition:all .3s; }
+  .st.done { background:#eef2ff; border-color:#c7d2fe; } .st.now { background:var(--acc); color:#fff; border-color:var(--acc); transform:translateY(-2px); }
+  .bar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+  button { font:inherit; font-size:13px; padding:6px 10px; border-radius:8px; border:1px solid #d1d5db; background:#fff; cursor:pointer; }
+  button.on { background:#1f2937; color:#fff; } input[type=range] { flex:1; min-width:160px; }
+  .ev h3 { margin:2px 0 4px; font-size:17px; } .t { color:var(--sub); font-size:13px; }
+  .ev p { margin:6px 0; font-size:14px; line-height:1.6; }
+  .badge { display:inline-block; font-size:12px; border-radius:999px; padding:2px 8px; color:#fff; }
+  .nums { display:flex; gap:6px; flex-wrap:wrap; } .num { background:#f3f4f6; border-radius:8px; padding:5px 9px; font-size:12.5px; } .num b { font-size:14px; }
+  .row { display:grid; grid-template-columns:1.1fr 0.9fr; gap:12px; } @media (max-width:820px){ .row{grid-template-columns:1fr;} }
+  svg text { font-family:inherit; }
+  .arrow { stroke:#d1d5db; stroke-width:2.5; fill:none; transition:stroke .3s; } .arrow.hot { stroke:var(--acc); stroke-width:4; stroke-dasharray:8 6; animation:dash 1s linear infinite; }
+  @keyframes dash { to { stroke-dashoffset:-28; } }
+  .node rect { fill:#fff; stroke:#cbd5e1; stroke-width:1.5; transition:all .3s; } .node.hot rect { fill:#eef2ff; stroke:var(--acc); stroke-width:2.5; }
+  .chart { display:flex; align-items:flex-end; gap:2px; height:150px; border-bottom:1px solid var(--line); padding-top:6px; }
+  .col { flex:1; display:flex; flex-direction:column-reverse; min-width:3px; opacity:.35; transition:opacity .3s; cursor:default; }
+  .col.seen { opacity:.75; } .col.cur { opacity:1; outline:2px solid var(--acc); outline-offset:1px; }
+  .col span { display:block; }
+  .legend { display:flex; gap:10px; font-size:12px; color:var(--sub); margin-top:6px; flex-wrap:wrap; } .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; } td,th { border-bottom:1px solid var(--line); padding:5px 6px; text-align:left; }
+  .plus { color:var(--ok); font-weight:700; } .minus { color:var(--bad); font-weight:700; }
+  .list { max-height:320px; overflow-y:auto; } .list div { padding:6px 8px; border-bottom:1px solid var(--line); font-size:13px; cursor:pointer; } .list div.cur { background:#eef2ff; font-weight:700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>12노드 · 원가를 계산하고 크레딧 결제 붙이기</h1>
+  <p class="lead">2026-12-15 실습에서 실제로 남은 기록(결과/12노드-기록.jsonl: Langfuse 턴 비용, Supabase 원장·주문, 실습 메모)을 시간 순서로 재생합니다. 테스트(가짜 LLM)가 남긴 턴은 뺐고, 이어진 메시지 턴은 모델별로 한 묶음으로 보여 줍니다.</p>
+
+  <div class="card">
+    <div class="flow" id="flow"></div>
+    <div class="bar">
+      <button id="first">처음</button><button id="prev">이전</button><button id="play">재생</button>
+      <button id="next">다음</button><button id="last">끝</button>
+      <input type="range" id="pos" min="0" value="0"><span id="cnt" class="t"></span>
+    </div>
+    <div class="ev" id="ev"></div>
+  </div>
+
+  <div class="row">
+    <div class="card">
+      <h2>결제가 움직이는 길</h2>
+      <svg viewBox="0 0 520 230" width="100%">
+        <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9ca3af"/></marker></defs>
+        <path id="b2s" class="arrow" d="M120,60 L215,60" marker-end="url(#ah)"/>
+        <path id="s2db" class="arrow" d="M270,85 L270,150" marker-end="url(#ah)"/>
+        <path id="b2t" class="arrow" d="M70,85 C70,190 330,200 395,175" marker-end="url(#ah)"/>
+        <path id="t2b" class="arrow" d="M400,150 C330,120 150,110 95,85" marker-end="url(#ah)"/>
+        <path id="s2t" class="arrow" d="M325,52 L395,52" marker-end="url(#ah)"/>
+        <path id="t2s" class="arrow" d="M395,72 L325,72" marker-end="url(#ah)"/>
+        <g class="node" id="nB"><rect x="20" y="35" width="100" height="50" rx="10"/><text x="70" y="58" text-anchor="middle" font-size="13" font-weight="700">브라우저</text><text x="70" y="75" text-anchor="middle" font-size="11" fill="#6b7280">결제위젯·성공 페이지</text></g>
+        <g class="node" id="nS"><rect x="215" y="35" width="110" height="50" rx="10"/><text x="270" y="58" text-anchor="middle" font-size="13" font-weight="700">우리 서버</text><text x="270" y="75" text-anchor="middle" font-size="11" fill="#6b7280">금액 비교·승인·차감</text></g>
+        <g class="node" id="nT"><rect x="395" y="35" width="110" height="50" rx="10"/><text x="450" y="58" text-anchor="middle" font-size="13" font-weight="700">토스페이먼츠</text><text x="450" y="75" text-anchor="middle" font-size="11" fill="#6b7280">결제창·승인 API</text></g>
+        <g class="node" id="nD"><rect x="205" y="150" width="130" height="55" rx="10"/><text x="270" y="173" text-anchor="middle" font-size="13" font-weight="700">Supabase</text><text x="270" y="190" text-anchor="middle" font-size="11" fill="#6b7280">orders · credit_ledger</text></g>
+      </svg>
+      <p class="t" id="flowNote"></p>
+    </div>
+    <div class="card">
+      <h2>원장에 쌓인 줄 (최근이 위)</h2>
+      <div class="list"><table id="ledger"><tr><th>시각</th><th>변화</th><th>이유</th></tr></table></div>
+      <p class="t">게스트 여러 명(내 PC 2명, staging 2명)의 줄이 섞여 있습니다. 잔액은 사람마다 따로 계산됩니다.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>메시지 한 턴의 원가 (Langfuse, 실제 턴만)</h2>
+    <div class="chart" id="chart"></div>
+    <div class="legend"><span><i style="background:var(--c1)"></i>도구 선택</span><span><i style="background:var(--c2)"></i>답 생성</span><span><i style="background:var(--c3)"></i>기억 정리</span><span id="chartNote"></span></div>
+  </div>
+
+  <div class="card">
+    <h2>지금까지 일어난 일 (최근이 위)</h2>
+    <div class="list" id="list"></div>
+  </div>
+</div>
+<script>
+const E = [{"kind": "turns", "time": "2026-12-15T11:12:53+09:00", "end": "2026-12-15T11:12:53+09:00", "model": "gpt-4o-mini", "turns": [{"t": "11:12:53", "usd": 0.0003747, "model": "gpt-4o-mini", "steps": {"기억 정리": 9.48e-05, "답 생성": 9.9449999e-05, "도구 선택": 0.00018045}, "tools": ["get_holidays"]}], "step": "01", "action": "메시지 1턴 (gpt-4o-mini)", "desc": "Langfuse 에 남은 실제 턴 1개, 0.000375달러(약 0.50원)."}, {"kind": "실습", "time": "2026-12-15T11:19:51+09:00", "action": "시작 상태 확인", "nums": {"storage": "supabase", "llm": "gpt-4o-mini", "guest": "1"}, "desc": "9·10·11번 노드를 못 했어도 시작 상태(Supabase 저장소, 게스트 로그인, gpt-4o-mini, Langfuse 기록)가 갖춰졌는지 확인했다.", "step": "01"}, {"kind": "turns", "time": "2026-12-15T11:28:47+09:00", "end": "2026-12-15T11:50:47+09:00", "model": "gpt-4o-mini", "turns": [{"t": "11:28:47", "usd": 0.00034845, "model": "gpt-4o-mini", "steps": {"기억 정리": 8.745e-05, "답 생성": 9.18e-05, "도구 선택": 0.0001692}, "tools": []}, {"t": "11:29:56", "usd": 0.0003843, "model": "gpt-4o-mini", "steps": {"기억 정리": 0.00010455, "답 생성": 0.0001032, "도구 선택": 0.000176549999}, "tools": []}, {"t": "11:30:14", "usd": 0.0004047, "model": "gpt-4o-mini", "steps": {"기억 정리": 0.00010365, "답 생성": 0.0001173, "도구 선택": 0.00018375}, "tools": []}, {"t": "11:31:04", "usd": 0.0004158, "model": "gpt-4o-mini", "steps": {"기억 정리": 9.63e-05, "답 생성": 0.0001293, "도구 선택": 0.0001902}, "tools": []}, {"t": "11:31:31", "usd": 0.0004365, "model": "gpt-4o-mini", "steps": {"기억 정리": 9.72e-05, "답 생성": 0.0001467, "도구 선택": 0.0001926}, "tools": []}, {"t": "11:31:58", "usd": 0.00046455, "model": "gpt-4o-mini", "steps": {"기억 정리": 9.735e-05, "답 생성": 0.0001707, "도구 선택": 0.0001965}, "tools": []}, {"t": "11:33:26", "usd": 0.00048225, "model": "gpt-4o-mini", "steps": {"기억 정리": 9.735e-05, "답 생성": 0.0001803, "도구 선택": 0.000204599999}, "tools": ["get_weather"]}, {"t": "11:33:52", "usd": 0.0004851, "model": "gpt-4o-mini", "steps": {"기억 정리": 9.465e-05, "답 생성": 0.00018525, "도구 선택": 0.0002052}, "tools": ["get_air_quality"]}, {"t": "11:34:53", "usd": 0.00049875, "model": "gpt-4o-mini", "steps": {"기억 정리": 0.0001017, "답 생성": 0.000209999999, "도구 선택": 0.00018705}, "tools": []}, {"t": "11:35:55", "usd": 0.00051345, "model": "gpt-4o-mini", "steps": {"기억 정리": 9.96e-05, "답 생성": 0.000221249999, "도구 선택": 0.0001926}, "tools": []}, {"t": "11:36:27", "usd": 0.000567, "model": "gpt-4o-mini", "steps": {"기억 정리": 9.405e-05, "답 생성": 0.00023445, "도구 선택": 0.0002385}, "tools": ["get_holidays", "get_holidays"]}, {"t": "11:36:41", "usd": 0.00053175, "model": "gpt-4o-mini", "steps": {"기억 정리": 9.555e-05, "답 생성": 0.000223349999, "도구 선택": 0.00021285}, "tools": []}, {"t": "11:37:15", "usd": 0.0005217, "model": "gpt-4o-mini", "steps": {"기억 정리": 9.525e-05, "답 생성": 0.0002205, "도구 선택": 0.00020595}, "tools": ["create_reminder"]}, {"t": "11:37:56", "usd": 0.00052065, "model": "gpt-4o-mini", "steps": {"기억 정리": 9.99e-05, "답 생성": 0.0002343, "도구 선택": 0.000186449999}, "tools": []}, {"t": "11:38:43", "usd": 0.00052635, "model": "gpt-4o-mini", "steps": {"기억 정리": 0.0001002, "답 생성": 0.00023415, "도구 선택": 0.000192}, "tools": []}, {"t": "11:39:18", "usd": 0.0005118, "model": "gpt-4o-mini", "steps": {"기억 정리": 9.345e-05, "답 생성": 0.00022275, "도구 선택": 0.000195599999}, "tools": []}, {"t": "11:39:37", "usd": 0.0005079, "model": "gpt-4o-mini", "steps": {"기억 정리": 9.375e-05, "답 생성": 0.00021675, "도구 선택": 0.0001974}, "tools": []}, {"t": "11:39:56", "usd": 0.00050565, "model": "gpt-4o-mini", "steps": {"기억 정리": 9.285e-05, "답 생성": 0.00021105, "도구 선택": 0.00020175}, "tools": ["list_reminders", "cancel_reminder"]}, {"t": "11:49:08", "usd": 0.00032505, "model": "gpt-4o-mini", "steps": {"기억 정리": 8.415e-05, "답 생성": 7.62e-05, "도구 선택": 0.0001647}, "tools": []}, {"t": "11:49:16", "usd": 0.00039195, "model": "gpt-4o-mini", "steps": {"기억 정리": 8.625e-05, "답 생성": 0.0001017, "도구 선택": 0.000203999999}, "tools": ["get_weather", "get_weather"]}, {"t": "11:49:29", "usd": 0.0003642, "model": "gpt-4o-mini", "steps": {"기억 정리": 8.64e-05, "답 생성": 9.72e-05, "도구 선택": 0.0001806}, "tools": []}, {"t": "11:49:40", "usd": 0.0003843, "model": "gpt-4o-mini", "steps": {"기억 정리": 8.91e-05, "답 생성": 0.00011355, "도구 선택": 0.00018165}, "tools": []}, {"t": "11:49:51", "usd": 0.00040695, "model": "gpt-4o-mini", "steps": {"기억 정리": 9.945e-05, "답 생성": 0.0001245, "도구 선택": 0.000183}, "tools": []}, {"t": "11:50:01", "usd": 0.0004266, "model": "gpt-4o-mini", "steps": {"기억 정리": 8.7e-05, "답 생성": 0.00014265, "도구 선택": 0.00019695}, "tools": ["get_holidays"]}, {"t": "11:50:11", "usd": 0.0004212, "model": "gpt-4o-mini", "steps": {"기억 정리": 8.955e-05, "답 생성": 0.00014685, "도구 선택": 0.0001848}, "tools": []}, {"t": "11:50:22", "usd": 0.00044955, "model": "gpt-4o-mini", "steps": {"기억 정리": 8.955e-05, "답 생성": 0.00015525, "도구 선택": 0.00020475}, "tools": ["create_reminder"]}, {"t": "11:50:34", "usd": 0.0004281, "model": "gpt-4o-mini", "steps": {"기억 정리": 8.79e-05, "답 생성": 0.0001545, "도구 선택": 0.0001857}, "tools": []}, {"t": "11:50:47", "usd": 0.00043515, "model": "gpt-4o-mini", "steps": {"기억 정리": 8.76e-05, "답 생성": 0.00016035, "도구 선택": 0.0001872}, "tools": []}], "step": "02", "action": "메시지 28턴 (gpt-4o-mini)", "desc": "Langfuse 에 남은 실제 턴 28개. 합계 0.012660달러, 한 턴 평균 0.000452달러(약 0.60원)."}, {"kind": "turns", "time": "2026-12-15T11:54:55+09:00", "end": "2026-12-15T11:56:49+09:00", "model": "gpt-4o", "turns": [{"t": "11:54:55", "usd": 0.005845, "model": "gpt-4o", "steps": {"기억 정리": 0.0014425, "답 생성": 0.001525, "도구 선택": 0.0028775}, "tools": []}, {"t": "11:55:05", "usd": 0.00647, "model": "gpt-4o", "steps": {"기억 정리": 0.001472499999, "답 생성": 0.001885, "도구 선택": 0.0031125}, "tools": ["get_weather"]}, {"t": "11:55:22", "usd": 0.0068575, "model": "gpt-4o", "steps": {"기억 정리": 0.0017325, "답 생성": 0.00204, "도구 선택": 0.003085}, "tools": []}, {"t": "11:55:34", "usd": 0.007225, "model": "gpt-4o", "steps": {"기억 정리": 0.0015875, "답 생성": 0.00245, "도구 선택": 0.0031875}, "tools": []}, {"t": "11:55:46", "usd": 0.007415, "model": "gpt-4o", "steps": {"기억 정리": 0.0015775, "답 생성": 0.0026475, "도구 선택": 0.00319}, "tools": []}, {"t": "11:55:56", "usd": 0.007795, "model": "gpt-4o", "steps": {"기억 정리": 0.001485, "답 생성": 0.00283, "도구 선택": 0.00348}, "tools": ["get_holidays"]}, {"t": "11:56:05", "usd": 0.0076575, "model": "gpt-4o", "steps": {"기억 정리": 0.00156, "답 생성": 0.002932499999, "도구 선택": 0.003165}, "tools": []}, {"t": "11:56:17", "usd": 0.008115, "model": "gpt-4o", "steps": {"기억 정리": 0.001494999999, "답 생성": 0.00296, "도구 선택": 0.00366}, "tools": ["create_reminder"]}, {"t": "11:56:26", "usd": 0.0077675, "model": "gpt-4o", "steps": {"기억 정리": 0.001514999999, "답 생성": 0.0031225, "도구 선택": 0.00313}, "tools": []}, {"t": "11:56:49", "usd": 0.007855, "model": "gpt-4o", "steps": {"기억 정리": 0.00149, "답 생성": 0.0031675, "도구 선택": 0.0031975}, "tools": []}], "step": "03", "action": "메시지 10턴 (gpt-4o)", "desc": "Langfuse 에 남은 실제 턴 10개. 합계 0.073002달러, 한 턴 평균 0.007300달러(약 9.72원)."}, {"kind": "실습", "time": "2026-12-15T12:01:54+09:00", "action": "모델 비교", "nums": {"mini_10_usd": "0.004033", "gpt4o_10_usd": "0.073002", "ratio": "18.1"}, "desc": "같은 메시지 10개를 gpt-4o-mini 와 gpt-4o 로 보내 비용을 비교했다. 4o 가 18.1배 비쌌다.", "step": "03"}, {"kind": "실습", "time": "2026-12-15T12:06:33+09:00", "action": "모델 판단", "nums": {"gpt4o_better": "2", "of": "10", "decision": "gpt-4o-mini"}, "desc": "4o 답이 더 나았던 건 10개 중 2개뿐이라 gpt-4o-mini 를 그대로 쓰기로 했다.", "step": "03"}, {"kind": "실습", "time": "2026-12-15T12:11:46+09:00", "action": "계산기", "nums": {"base": "-176110", "price2000": "-31720", "free3": "64613"}, "desc": "원가 0.7원으로 1,000명 한 달 손익을 계산했다. 기본값은 적자, 가격 2배도 적자, 무료 한도를 3건으로 줄이면 흑자.", "step": "03"}, {"kind": "실습", "time": "2026-12-15T12:18:17+09:00", "action": "가격과 한도 확정", "nums": {"unit": "1", "free_signup": "30", "products": "3", "daily_free": "0"}, "desc": "메시지 1건 = 크레딧 1개, 상품 3개(1,000원 100개·5,000원 550개·10,000원 1,200개), 가입 무료 30개.", "step": "03"}, {"kind": "실습", "time": "2026-12-15T12:34:54+09:00", "action": "크레딧 규칙 확정", "nums": {"deduct": "on_receive", "refund": "reply_fail", "status": "402", "free": "30"}, "desc": "받자마자 서버에서 차감, 답을 못 받으면 되돌림(+1), 0이면 402.", "step": "04"}, {"kind": "실습", "time": "2026-12-15T12:58:43+09:00", "action": "크레딧 원장 구현", "nums": {"tests_passed": "16", "files": "8"}, "desc": "credit_ledger 테이블과 spend_credit 함수(확인과 차감을 한 번에), 가입 무료 크레딧, 402 를 만들었다.", "step": "04"}, {"kind": "크레딧 원장", "time": "2026-12-15T14:35:55+09:00", "action": "늘어남", "nums": {"delta": 30, "reason": "가입 무료 크레딧", "ref_kind": "signup"}, "desc": "원장에 +30 한 줄: 가입 무료 크레딧 (참조 signup:…)", "step": "04"}, {"kind": "크레딧 원장", "time": "2026-12-15T14:36:11+09:00", "action": "줄어듦", "nums": {"delta": -1, "reason": "메시지", "ref_kind": "chat"}, "desc": "원장에 -1 한 줄: 메시지 (참조 chat:…)", "step": "04"}, {"kind": "turns", "time": "2026-12-15T14:36:14+09:00", "end": "2026-12-15T14:36:14+09:00", "model": "gpt-4o-mini", "turns": [{"t": "14:36:14", "usd": 0.00032145, "model": "gpt-4o-mini", "steps": {"기억 정리": 8.385e-05, "답 생성": 7.515e-05, "도구 선택": 0.00016245}, "tools": []}], "step": "04", "action": "메시지 1턴 (gpt-4o-mini)", "desc": "Langfuse 에 남은 실제 턴 1개, 0.000321달러(약 0.43원)."}, {"kind": "크레딧 원장", "time": "2026-12-15T14:36:49+09:00", "action": "줄어듦", "nums": {"delta": -29, "reason": "확인용 잔액 비우기", "ref_kind": "verify-drain"}, "desc": "원장에 -29 한 줄: 확인용 잔액 비우기 (참조 verify-drain:…)", "step": "04"}, {"kind": "실습", "time": "2026-12-15T14:37:09+09:00", "action": "크레딧 원장 확인", "nums": {"start": "30", "after_one": "29", "zero_status": "402"}, "desc": "처음 30 → 메시지 1개 보내 29 → 확인용으로 0을 만들고 보내니 402 \"크레딧을 다 썼어요\".", "step": "04"}, {"kind": "실습", "time": "2026-12-15T14:42:58+09:00", "action": "결제 흐름 따라가기", "nums": {"normal_credit": "103", "tampered_status": "400", "tampered_credit": "3"}, "desc": "교안 시퀀스 다이어그램: 정상 결제는 3 → 103, 주소의 금액을 100원으로 고치면 서버가 400 으로 거절하고 3 그대로.", "step": "05"}, {"kind": "실습", "time": "2026-12-15T14:55:33+09:00", "action": "결제 구현", "nums": {"tests_passed": "23", "products": "3"}, "desc": "상품표, 주문 저장, 결제위젯 v2, 서버 승인(내 주문·대기·금액 확인 뒤에만), 성공·실패 페이지를 만들었다.", "step": "06"}, {"kind": "주문", "time": "2026-12-15T15:07:45+09:00", "action": "주문 저장(대기)", "nums": {"product": "credits_100", "amount": 1000, "credits": 100, "status": "paid"}, "desc": "상품 ID만 받아 서버가 주문을 대기로 저장. 이 주문은 나중에 'paid' 로 끝났다.", "flow": ["b2s", "s2db"], "step": "06"}, {"kind": "토스페이먼츠", "time": "2026-12-15T15:10:18+09:00", "action": "결제 승인", "nums": {"product": "credits_100", "amount": 1000, "credits": 100, "status": "paid"}, "desc": "성공 페이지가 서버로 값을 보내고, 서버가 저장한 금액과 비교한 뒤 시크릿 키로 승인 API 를 불렀다.", "flow": ["b2t", "t2b", "b2s", "s2t", "t2s"], "step": "06"}, {"kind": "크레딧 원장", "time": "2026-12-15T15:10:19+09:00", "action": "늘어남", "nums": {"delta": 100, "reason": "결제 충전", "ref_kind": "order"}, "desc": "원장에 +100 한 줄: 결제 충전 (참조 order:…)", "step": "06"}, {"kind": "크레딧 원장", "time": "2026-12-15T15:13:39+09:00", "action": "줄어듦", "nums": {"delta": -1, "reason": "메시지", "ref_kind": "chat"}, "desc": "원장에 -1 한 줄: 메시지 (참조 chat:…)", "step": "06"}, {"kind": "turns", "time": "2026-12-15T15:13:42+09:00", "end": "2026-12-15T15:13:42+09:00", "model": "gpt-4o-mini", "turns": [{"t": "15:13:42", "usd": 0.00032625, "model": "gpt-4o-mini", "steps": {"기억 정리": 8.31e-05, "답 생성": 7.6649999e-05, "도구 선택": 0.000166499999}, "tools": []}], "step": "06", "action": "메시지 1턴 (gpt-4o-mini)", "desc": "Langfuse 에 남은 실제 턴 1개, 0.000326달러(약 0.43원)."}, {"kind": "실습", "time": "2026-12-15T15:14:12+09:00", "action": "결제 확인", "nums": {"paid": "1000", "credits_added": "100", "balance_after": "100", "after_message": "99", "tests_passed": "24"}, "desc": "내 PC 에서 퀵계좌이체 시험 결제 → +100, 메시지 보내 99. 로그에서 paymentKey 를 지우도록 고쳤다.", "step": "06"}, {"kind": "크레딧 원장", "time": "2026-12-15T15:40:45+09:00", "action": "늘어남", "nums": {"delta": 30, "reason": "가입 무료 크레딧", "ref_kind": "signup"}, "desc": "원장에 +30 한 줄: 가입 무료 크레딧 (참조 signup:…)", "step": "06"}, {"kind": "주문", "time": "2026-12-15T15:40:55+09:00", "action": "주문 저장(대기)", "nums": {"product": "credits_100", "amount": 1000, "credits": 100, "status": "expired"}, "desc": "상품 ID만 받아 서버가 주문을 대기로 저장. 이 주문은 나중에 'expired' 로 끝났다.", "flow": ["b2s", "s2db"], "step": "06"}, {"kind": "크레딧 원장", "time": "2026-12-15T15:45:33+09:00", "action": "늘어남", "nums": {"delta": 30, "reason": "가입 무료 크레딧", "ref_kind": "signup"}, "desc": "원장에 +30 한 줄: 가입 무료 크레딧 (참조 signup:…)", "step": "06"}, {"kind": "주문", "time": "2026-12-15T15:46:11+09:00", "action": "주문 저장(대기)", "nums": {"product": "credits_100", "amount": 1000, "credits": 100, "status": "paid"}, "desc": "상품 ID만 받아 서버가 주문을 대기로 저장. 이 주문은 나중에 'paid' 로 끝났다.", "flow": ["b2s", "s2db"], "step": "06"}, {"kind": "토스페이먼츠", "time": "2026-12-15T15:46:39+09:00", "action": "결제 승인", "nums": {"product": "credits_100", "amount": 1000, "credits": 100, "status": "paid"}, "desc": "성공 페이지가 서버로 값을 보내고, 서버가 저장한 금액과 비교한 뒤 시크릿 키로 승인 API 를 불렀다.", "flow": ["b2t", "t2b", "b2s", "s2t", "t2s"], "step": "06"}, {"kind": "크레딧 원장", "time": "2026-12-15T15:46:40+09:00", "action": "늘어남", "nums": {"delta": 100, "reason": "결제 충전", "ref_kind": "order"}, "desc": "원장에 +100 한 줄: 결제 충전 (참조 order:…)", "step": "06"}, {"kind": "실습", "time": "2026-12-15T15:47:54+09:00", "action": "staging 결제 확인", "nums": {"paid": "1000", "credits_added": "100", "balance_after": "130", "revision": "00013"}, "desc": "코드를 PR 로 staging 에 올리고 Supabase·토스 키를 연결한 뒤 시험 결제 → 잔액 130.", "step": "06"}, {"kind": "크레딧 원장", "time": "2026-12-15T16:07:41+09:00", "action": "늘어남", "nums": {"delta": 30, "reason": "가입 무료 크레딧", "ref_kind": "signup"}, "desc": "원장에 +30 한 줄: 가입 무료 크레딧 (참조 signup:…)", "step": "07"}, {"kind": "주문", "time": "2026-12-15T16:08:46+09:00", "action": "주문 저장(대기)", "nums": {"product": "credits_100", "amount": 1000, "credits": 100, "status": "refunded"}, "desc": "상품 ID만 받아 서버가 주문을 대기로 저장. 이 주문은 나중에 'refunded' 로 끝났다.", "flow": ["b2s", "s2db"], "step": "07"}, {"kind": "토스페이먼츠", "time": "2026-12-15T16:09:43+09:00", "action": "결제 승인", "nums": {"product": "credits_100", "amount": 1000, "credits": 100, "status": "refunded"}, "desc": "성공 페이지가 서버로 값을 보내고, 서버가 저장한 금액과 비교한 뒤 시크릿 키로 승인 API 를 불렀다.", "flow": ["b2t", "t2b", "b2s", "s2t", "t2s"], "step": "07"}, {"kind": "크레딧 원장", "time": "2026-12-15T16:09:44+09:00", "action": "늘어남", "nums": {"delta": 100, "reason": "결제 충전", "ref_kind": "order"}, "desc": "원장에 +100 한 줄: 결제 충전 (참조 order:…)", "step": "07"}, {"kind": "주문", "time": "2026-12-15T16:11:31+09:00", "action": "주문 저장(대기)", "nums": {"product": "credits_100", "amount": 1000, "credits": 100, "status": "failed"}, "desc": "상품 ID만 받아 서버가 주문을 대기로 저장. 이 주문은 나중에 'failed' 로 끝났다.", "flow": ["b2s", "s2db"], "step": "07"}, {"kind": "실습", "time": "2026-12-15T16:14:55+09:00", "action": "중복·취소 확인", "nums": {"refresh": "3", "ledger_rows": "1", "canceled": "1", "tests_passed": "26"}, "desc": "성공 페이지 세 번 새로고침해도 원장 +줄은 1개. 결제창을 '뒤로'로 닫으면 주문은 실패, 잔액 그대로.", "step": "07"}, {"kind": "크레딧 원장", "time": "2026-12-15T17:15:42+09:00", "action": "줄어듦", "nums": {"delta": -100, "reason": "결제 환불", "ref_kind": "refund"}, "desc": "원장에 -100 한 줄: 결제 환불 (참조 refund:…)", "step": "08"}, {"kind": "실습", "time": "2026-12-15T17:16:36+09:00", "action": "환불 확인", "nums": {"refund": "1000", "balance_before": "130", "balance_after": "30", "tests_passed": "35"}, "desc": "더 해 보기 1: 7일 안·안 쓴 주문을 전액 환불 → 130 → 30, 토스 상태 CANCELED.", "step": "08"}, {"kind": "실습", "time": "2026-12-15T17:35:17+09:00", "action": "대기 주문 정리 확인", "nums": {"checked": "1", "expired": "1", "tests_passed": "43"}, "desc": "더 해 보기 2: Cloud Scheduler 가 Cloud Run Job 을 실행해 30분 지난 대기 주문 1건을 만료로 바꿨다.", "step": "08"}];
+const STEPS = {"01":"시작 상태","02":"원가 계산","03":"모델 비교·가격","04":"크레딧 원장","05":"결제 흐름","06":"결제 붙이기","07":"중복·위조 막기","08":"회고·더 해 보기"};
+const COLOR = {"실습":"#4f46e5","크레딧 원장":"#16a34a","주문":"#0891b2","토스페이먼츠":"#2563eb","turns":"#f59e0b"};
+const NOTE = {"주문":"브라우저는 상품 ID만 보내고, 서버가 금액을 정해 주문을 대기로 저장합니다.",
+  "토스페이먼츠":"결제창 → 성공 페이지 → 서버가 저장한 금액과 비교 → 승인 API → 주문 완료·원장 +줄.",
+  "크레딧 원장":"원장 줄은 서버만 씁니다(참조가 유일해서 같은 일은 한 줄만).",
+  "turns":"메시지마다 서버가 먼저 크레딧 1개를 빼고, LLM 을 세 번(도구 선택·답 생성·기억 정리) 부릅니다."};
+const fmt = t => t.slice(11,19), $ = s => document.querySelector(s);
+const turnList = []; E.forEach((e,k)=>{ if(e.kind==="turns") e.turns.forEach(x=>turnList.push({...x, ev:k, model:e.model})); });
+const maxUsd = Math.max(...turnList.map(x=>x.usd));
+$("#flow").innerHTML = Object.entries(STEPS).map(([k,v])=>`<div class="st" data-s="${k}">${k}<br>${v}</div>`).join("");
+$("#chart").innerHTML = turnList.map((x,j)=>`<div class="col" data-ev="${x.ev}" title="${x.t} ${x.model} ${x.usd.toFixed(6)}달러">`+
+  [["도구 선택","--c1"],["답 생성","--c2"],["기억 정리","--c3"]].map(([s,c])=>`<span style="height:${(x.steps[s]||0)/maxUsd*140}px;background:var(${c})"></span>`).join("")+`</div>`).join("");
+let i=0, timer=null; const pos=$("#pos"); pos.max=E.length-1;
+function nums(o){ return Object.entries(o||{}).filter(([k])=>!["steps","tools","environment"].includes(k)).map(([k,v])=>`<span class="num">${k} <b>${v}</b></span>`).join(""); }
+function show(n){
+  i=Math.max(0,Math.min(E.length-1,n)); pos.value=i; const e=E[i];
+  $("#cnt").textContent=`${i+1} / ${E.length}`;
+  document.querySelectorAll(".st").forEach(d=>d.className="st"+(d.dataset.s<e.step?" done":d.dataset.s===e.step?" now":""));
+  const kind = e.kind==="turns" ? "메시지 턴" : e.kind;
+  let extra = "";
+  if (e.kind==="turns") { const k=e.turns.length, tools=e.turns.filter(x=>x.tools.length).length;
+    extra = `<div class="nums"><span class="num">턴 <b>${k}</b></span><span class="num">도구 쓴 턴 <b>${tools}</b></span><span class="num">모델 <b>${e.model}</b></span><span class="num">${fmt(e.time)}~${fmt(e.end)}</span></div>`; }
+  else extra = `<div class="nums">${nums(e.nums)}</div>`;
+  $("#ev").innerHTML = `<span class="t">${fmt(e.time)} · ${e.step} ${STEPS[e.step]}</span> <span class="badge" style="background:${COLOR[e.kind]||"#6b7280"}">${kind}</span><h3>${e.action}</h3><p>${e.desc||""}</p>${extra}`;
+  // 결제 길
+  const hot = new Set(e.flow||[]); if(e.kind==="크레딧 원장") hot.add("s2db"); if(e.kind==="turns"){hot.add("b2s");hot.add("s2db");}
+  ["b2s","s2db","b2t","t2b","s2t","t2s"].forEach(id=>$("#"+id).classList.toggle("hot",hot.has(id)));
+  const nodes={nB:["b2s","b2t","t2b"],nS:["b2s","s2db","s2t","t2s"],nT:["b2t","t2b","s2t","t2s"],nD:["s2db"]};
+  Object.entries(nodes).forEach(([id,a])=>$("#"+id).classList.toggle("hot",a.some(x=>hot.has(x))));
+  $("#flowNote").textContent = NOTE[e.kind] || "이 단계는 결제 길을 쓰지 않습니다.";
+  // 원장
+  const led = E.slice(0,i+1).filter(x=>x.kind==="크레딧 원장").reverse();
+  $("#ledger").innerHTML = `<tr><th>시각</th><th>변화</th><th>이유</th></tr>` + led.map(x=>`<tr${x===e?' style="background:#eef2ff"':''}><td>${fmt(x.time)}</td><td class="${x.nums.delta>0?"plus":"minus"}">${x.nums.delta>0?"+":""}${x.nums.delta}</td><td>${x.nums.reason}</td></tr>`).join("");
+  // 원가 막대
+  document.querySelectorAll(".col").forEach(c=>{ const k=+c.dataset.ev; c.className="col"+(k===i?" cur":k<i?" seen":""); });
+  $("#chartNote").textContent = e.kind==="turns" ? `· 지금 묶음: ${e.turns.length}턴, 평균 ${(e.turns.reduce((a,x)=>a+x.usd,0)/e.turns.length*1331.5).toFixed(2)}원` : "";
+  // 목록
+  $("#list").innerHTML = E.slice(0,i+1).map((x,k)=>({x,k})).reverse().map(({x,k})=>`<div data-k="${k}" class="${k===i?"cur":""}">${fmt(x.time)} · ${x.kind==="turns"?"메시지 턴":x.kind} · ${x.action}</div>`).join("");
+}
+$("#list").onclick = ev => { const d=ev.target.closest("[data-k]"); if(d) show(+d.dataset.k); };
+$("#first").onclick=()=>show(0); $("#last").onclick=()=>show(E.length-1);
+$("#prev").onclick=()=>show(i-1); $("#next").onclick=()=>show(i+1); pos.oninput=()=>show(+pos.value);
+$("#play").onclick=function(){ if(timer){clearInterval(timer);timer=null;this.textContent="재생";this.classList.remove("on");return;}
+  if(i>=E.length-1) show(0); this.textContent="멈춤"; this.classList.add("on");
+  timer=setInterval(()=>{ if(i>=E.length-1){$("#play").click();return;} show(i+1); },2500); };
+show(0);
+</script>
+</body>
+</html>

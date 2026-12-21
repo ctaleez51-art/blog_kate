@@ -76,29 +76,23 @@ section.c{border-top:1px solid var(--line);padding-block:22px;display:grid;grid-
  </div>
 </div></section>
 
-<main class="band" style="padding-top:0"><div class="wrap" id="list"></div></main>
+<main class="band" style="padding-top:0"><div class="wrap" id="list">
+<section class="c" id="c1"><div class="head"><span class="n">1</span><h2>AI 기능을 서비스로 설계하기</h2></div><div class="rows"><div class="r"><div class="k">사용 맥락</div><div class="a"><span>→</span></div><div class="p">대상: 연말정산 직장인 · 간편장부 사업자</div></div><div class="r"><div class="k">제공 채널</div><div class="a"><span>→</span></div><div class="p">웹앱</div></div><div class="r"><div class="k">동기 처리</div><div class="a"><span>→</span></div><div class="p">간소화 PDF 읽기 · 세액 계산</div></div><div class="r"><div class="k">비동기 처리</div><div class="a"><span>→</span></div><div class="p">사진 여러 장 OCR</div></div><div class="r"><div class="k">스케줄 실행</div><div class="a"><span>→</span></div><div class="p">업데이트 알림</div></div><div class="r"><div class="k">AI 오류 대응</div><div class="a"><span>→</span></div><div class="p">근거 조문 표시 · 확인 화면 · 세무사 상담 창구</div></div></div></section>
+<section class="c" id="c2"><div class="head"><span class="n">2</span><h2>Google Cloud에 처음 배포하기</h2></div><div class="rows"><div class="r"><div class="k">Cloud Run 배포</div><div class="a"><span>→</span></div><div class="p">내 서버</div></div><div class="r"><div class="k">서버에 키 전달</div><div class="a"><span>→</span></div><div class="p">운영자 키(상담 초안용)</div></div></div></section>
+<section class="c" id="c3"><div class="head"><span class="n">3</span><h2>Cloud Run에서 AI 서비스 운영하기</h2></div><div class="rows"><div class="r"><div class="k">BYOK</div><div class="a"><span>→</span></div><div class="p">상담 채팅의 사용자 API 키</div></div><div class="r"><div class="k">최대 인스턴스 · 비용 한도</div><div class="a"><span>→</span></div><div class="p">1~2월 시즌 서버</div></div><div class="r"><div class="k">로그 읽기</div><div class="a"><span>→</span></div><div class="p">서버 오류 추적</div></div></div></section>
+<section class="c" id="c4"><div class="head"><span class="n">4</span><h2>GitHub Actions로 자동 배포하기</h2></div><div class="rows"><div class="r"><div class="k">CI/CD</div><div class="a"><span>→</span></div><div class="p">서버 자동 배포</div></div><div class="r"><div class="k">배포 권한(WIF)</div><div class="a"><span>→</span></div><div class="p">서버 배포 권한</div></div></div></section>
+<section class="c" id="c5"><div class="head"><span class="n">5</span><h2>CI 테스트와 staging 환경 만들기</h2></div><div class="rows"><div class="r"><div class="k">테스트</div><div class="a"><span>→</span></div><div class="p">계산 엔진 정답셋</div></div><div class="r"><div class="k">페이크 LLM</div><div class="a"><span>→</span></div><div class="p">상담 테스트</div></div><div class="r"><div class="k">staging</div><div class="a"><span>→</span></div><div class="p">결제 테스트 모드</div></div><div class="r"><div class="k">배포 승인</div><div class="a"><span>→</span></div><div class="p">production 배포</div></div></div></section>
+<section class="c" id="c6"><div class="head"><span class="n">6</span><h2>Dockerfile로 실행환경 정하기</h2></div><div class="rows"><div class="r"><div class="k">Dockerfile</div><div class="a"><span>→</span></div><div class="p">서버 실행환경</div></div></div></section>
+<section class="c" id="c7"><div class="head"><span class="n">7</span><h2>한 번 만든 이미지로 배포하기</h2></div><div class="rows"><div class="r"><div class="k">이미지 승격</div><div class="a"><span>→</span></div><div class="p">규칙서 업데이트 배포</div></div></div></section>
+<section class="c skip" id="c8"><div class="head"><span class="n">8</span><h2>로드밸런서로 무중단 배포 구성하기</h2></div><div class="rows"><div class="r"><div class="k">Nginx 블루그린</div><div class="a"><span>→</span></div><div class="p">쓰지 않음 (Cloud Run이 맡음)</div></div></div></section>
+<section class="c" id="c9"><div class="head"><span class="n">9</span><h2>Cloud Run으로 무중단 배포하기</h2></div><div class="rows"><div class="r"><div class="k">무상태 서버</div><div class="a"><span>→</span></div><div class="p">세무 자료는 PC에 저장</div></div><div class="r"><div class="k">데이터베이스 분리</div><div class="a"><span>→</span></div><div class="p">연락처 · 결제 · 상담 요청 기록</div></div><div class="r"><div class="k">카나리 · 롤백</div><div class="a"><span>→</span></div><div class="p">시즌 중 배포</div></div><div class="r"><div class="k">스타트업 프로브</div><div class="a"><span>→</span></div><div class="p">서버 /health</div></div></div></section>
+<section class="c" id="c10"><div class="head"><span class="n">10</span><h2>Langfuse로 에이전트 문제 찾기</h2></div><div class="rows"><div class="r"><div class="k">트레이스 계측</div><div class="a"><span>→</span></div><div class="p">상담 단계(분류 · 조항 찾기 · 답 · 근거 검사)</div></div><div class="r"><div class="k">속성</div><div class="a"><span>→</span></div><div class="p">귀속연도 · 규칙서 버전</div></div><div class="r"><div class="k">속성과 개인정보</div><div class="a"><span>→</span></div><div class="p">실제 서비스는 메타 정보만</div></div></div></section>
+<section class="c" id="c11"><div class="head"><span class="n">11</span><h2>Langfuse로 에이전트 품질 지키기</h2></div><div class="rows"><div class="r"><div class="k">데이터셋</div><div class="a"><span>→</span></div><div class="p">계산 정답셋 · 상담 질문셋</div></div><div class="r"><div class="k">코드 평가자</div><div class="a"><span>→</span></div><div class="p">세액 채점</div></div><div class="r"><div class="k">LLM 심사</div><div class="a"><span>→</span></div><div class="p">상담 설명 채점</div></div><div class="r"><div class="k">프롬프트 관리</div><div class="a"><span>→</span></div><div class="p">귀속연도별 프롬프트</div></div><div class="r"><div class="k">A/B 테스트</div><div class="a"><span>→</span></div><div class="p">상담 말투</div></div></div></section>
+<section class="c" id="c12"><div class="head"><span class="n">12</span><h2>원가를 계산하고 크레딧 결제 붙이기</h2></div><div class="rows"><div class="r"><div class="k">원가 계산</div><div class="a"><span>→</span></div><div class="p">서버비 · 상담 초안 비용</div></div><div class="r"><div class="k">원장</div><div class="a"><span>→</span></div><div class="p">결제 · 상담 요청 기록</div></div><div class="r"><div class="k">결제 흐름</div><div class="a"><span>→</span></div><div class="p">유료 버전 · 세무 상담료</div></div><div class="r"><div class="k">중복 결제 막기</div><div class="a"><span>→</span></div><div class="p">결제</div></div></div></section>
+<section class="c" id="c13"><div class="head"><span class="n">13</span><h2>Expo로 휴대폰 앱 만들기</h2></div><div class="rows"><div class="r"><div class="k">Expo 앱</div><div class="a"><span>→</span></div><div class="p">사진 찍기 · 말로 넣기</div></div><div class="r"><div class="k">앱에 넣으면 안 되는 값</div><div class="a"><span>→</span></div><div class="p">사용자 API 키</div></div></div></section>
+<section class="c" id="c14"><div class="head"><span class="n">14</span><h2>Expo 앱 빌드하고 출시 준비하기</h2></div><div class="rows"><div class="r"><div class="k">빌드 · 스토어 제출</div><div class="a"><span>→</span></div><div class="p">휴대폰 앱 출시</div></div><div class="r"><div class="k">출시 준비 점검</div><div class="a"><span>→</span></div><div class="p">개인정보처리방침 · AI 전송 동의 · 자료 삭제 · AI 답 신고</div></div></div></section>
+<section class="c" id="c15"><div class="head"><span class="n">15</span><h2>로그와 피드백으로 에이전트 개선하기</h2></div><div class="rows"><div class="r"><div class="k">피드백</div><div class="a"><span>→</span></div><div class="p">확인 화면에서 고친 칸</div></div><div class="r"><div class="k">개선 사이클</div><div class="a"><span>→</span></div><div class="p">정답셋 추가 → 재실험</div></div></div></section>
+</div></main>
 
-<script>
-{
-const C=[
-[1,'AI 기능을 서비스로 설계하기',[['사용 맥락','대상: 연말정산 직장인 · 간편장부 사업자'],['제공 채널','웹앱'],['동기 처리','간소화 PDF 읽기 · 세액 계산'],['비동기 처리','사진 여러 장 OCR'],['스케줄 실행','업데이트 알림'],['AI 오류 대응','근거 조문 표시 · 확인 화면 · 세무사 상담 창구']]],
-[2,'Google Cloud에 처음 배포하기',[['Cloud Run 배포','내 서버'],['서버에 키 전달','운영자 키(상담 초안용)']]],
-[3,'Cloud Run에서 AI 서비스 운영하기',[['BYOK','상담 채팅의 사용자 API 키'],['최대 인스턴스 · 비용 한도','1~2월 시즌 서버'],['로그 읽기','서버 오류 추적']]],
-[4,'GitHub Actions로 자동 배포하기',[['CI/CD','서버 자동 배포'],['배포 권한(WIF)','서버 배포 권한']]],
-[5,'CI 테스트와 staging 환경 만들기',[['테스트','계산 엔진 정답셋'],['페이크 LLM','상담 테스트'],['staging','결제 테스트 모드'],['배포 승인','production 배포']]],
-[6,'Dockerfile로 실행환경 정하기',[['Dockerfile','서버 실행환경']]],
-[7,'한 번 만든 이미지로 배포하기',[['이미지 승격','규칙서 업데이트 배포']]],
-[8,'로드밸런서로 무중단 배포 구성하기',[['Nginx 블루그린','쓰지 않음 (Cloud Run이 맡음)']],1],
-[9,'Cloud Run으로 무중단 배포하기',[['무상태 서버','세무 자료는 PC에 저장'],['데이터베이스 분리','연락처 · 결제 · 상담 요청 기록'],['카나리 · 롤백','시즌 중 배포'],['스타트업 프로브','서버 /health']]],
-[10,'Langfuse로 에이전트 문제 찾기',[['트레이스 계측','상담 단계(분류 · 조항 찾기 · 답 · 근거 검사)'],['속성','귀속연도 · 규칙서 버전'],['속성과 개인정보','실제 서비스는 메타 정보만']]],
-[11,'Langfuse로 에이전트 품질 지키기',[['데이터셋','계산 정답셋 · 상담 질문셋'],['코드 평가자','세액 채점'],['LLM 심사','상담 설명 채점'],['프롬프트 관리','귀속연도별 프롬프트'],['A/B 테스트','상담 말투']]],
-[12,'원가를 계산하고 크레딧 결제 붙이기',[['원가 계산','서버비 · 상담 초안 비용'],['원장','결제 · 상담 요청 기록'],['결제 흐름','유료 버전 · 세무 상담료'],['중복 결제 막기','결제']]],
-[13,'Expo로 휴대폰 앱 만들기',[['Expo 앱','사진 찍기 · 말로 넣기'],['앱에 넣으면 안 되는 값','사용자 API 키']]],
-[14,'Expo 앱 빌드하고 출시 준비하기',[['빌드 · 스토어 제출','휴대폰 앱 출시'],['출시 준비 점검','개인정보처리방침 · AI 전송 동의 · 자료 삭제 · AI 답 신고']]],
-[15,'로그와 피드백으로 에이전트 개선하기',[['피드백','확인 화면에서 고친 칸'],['개선 사이클','정답셋 추가 → 재실험']]]
-];
-document.getElementById('list').innerHTML=C.map(([n,t,rows,skip])=>`<section class="c${skip?' skip':''}" id="c${n}"><div class="head"><span class="n">${n}</span><h2>${t}</h2></div><div class="rows">${rows.map(([k,p])=>`<div class="r"><div class="k">${k}</div><div class="a"><span>→</span></div><div class="p">${p}</div></div>`).join('')}</div></section>`).join('');
-}
-</script>
 </body>
 </html>

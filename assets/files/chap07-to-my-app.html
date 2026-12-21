@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHAP07을 내 세금 앱에</title>
+<meta name="claude:search" content="모두의연구소 CHAP07 AI 서비스 인 프로덕션 15개 장의 개념을 세금 신고 앱 DIY w.AI의 어느 부분에 적용하는지 연결한 정리 그림입니다. 맨 위 지도에 장 번호를 앱 부분에 붙이고, 아래에 장마다 개념과 앱 부분을 화살표로 잇습니다.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d12,#e9ecf6);--mute:light-dark(#5a6070,#9aa2b8);
+--line:light-dark(#dde2ee,#222a42);--zone:light-dark(#eef2ff,#121a32);--card:light-dark(#fff,#0f1528);
+--blue:light-dark(#1240e0,#6283ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 Pretendard,"Malgun Gothic",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+.band{padding-block:clamp(26px,4vw,52px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1000px;margin:0 auto}
+.strip{background:var(--blue);color:#fff}
+.strip h1{margin:0;font:700 clamp(32px,5vw,48px)/1.08 "Space Grotesk",Pretendard,sans-serif}
+
+.map{display:grid;grid-template-columns:minmax(0,1.15fr) 120px minmax(0,1fr);gap:14px}
+.zone{background:var(--zone);border-radius:16px;padding:16px;display:grid;gap:10px;align-content:start}
+.zone h3{margin:0;font-size:15px;color:var(--mute);font-weight:600}
+.mid{display:grid;place-items:center;text-align:center;font-size:15px;font-weight:600;border:2px dashed var(--line);border-radius:16px;padding:10px}
+.blk{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600}
+.chs{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.ch{display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 6px;border-radius:15px;background:var(--blue);color:#fff;font:700 14px "Space Grotesk",sans-serif;text-decoration:none}
+.ch.off{background:none;border:1.5px dashed var(--mute);color:var(--mute)}
+
+section.c{border-top:1px solid var(--line);padding-block:22px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px}
+.head{display:flex;gap:12px;align-items:baseline}
+.head .n{font:700 44px/1 "Space Grotesk",sans-serif;color:var(--blue)}
+.head h2{margin:0;font-size:18px;line-height:1.3}
+.rows{display:grid;gap:8px}
+.r{display:grid;grid-template-columns:minmax(0,1fr) 28px minmax(0,1.3fr);align-items:center;gap:8px}
+.k{background:var(--zone);border-radius:10px;padding:9px 12px;font-weight:600;font-size:15.5px}
+.a{color:var(--blue);font:700 20px "Space Grotesk",sans-serif;text-align:center}
+.p{border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:15.5px}
+.skip .n{color:var(--mute)}
+.skip .p{color:var(--mute);border-style:dashed}
+
+@media(max-width:760px){
+ .map{grid-template-columns:minmax(0,1fr)}
+ section.c{grid-template-columns:minmax(0,1fr);gap:10px}
+}
+@media(max-width:480px){
+ .r{grid-template-columns:minmax(0,1fr)}
+ .a{text-align:left;line-height:1}
+ .a::before{content:"↓"}.a span{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="strip band"><div class="wrap"><h1>CHAP07을 내 세금 앱에 연결하기</h1></div></header>
+
+<section class="band"><div class="wrap">
+ <div class="map">
+  <div class="zone"><h3>사용자 PC · 휴대폰</h3>
+   <div class="blk">자료 올리기<span class="chs"><a class="ch" href="#c1">1</a><a class="ch" href="#c13">13</a></span></div>
+   <div class="blk">확인 화면<span class="chs"><a class="ch" href="#c1">1</a><a class="ch" href="#c15">15</a></span></div>
+   <div class="blk">계산 엔진<span class="chs"><a class="ch" href="#c5">5</a><a class="ch" href="#c11">11</a></span></div>
+   <div class="blk">상담 채팅<span class="chs"><a class="ch" href="#c3">3</a><a class="ch" href="#c10">10</a><a class="ch" href="#c11">11</a></span></div>
+   <div class="blk">휴대폰 앱<span class="chs"><a class="ch" href="#c13">13</a><a class="ch" href="#c14">14</a></span></div>
+  </div>
+  <div class="mid">LLM 제공사</div>
+  <div class="zone"><h3>내 서버 · Cloud Run</h3>
+   <div class="blk">서버 배포<span class="chs"><a class="ch" href="#c2">2</a><a class="ch" href="#c4">4</a><a class="ch" href="#c6">6</a><a class="ch" href="#c7">7</a><a class="ch" href="#c9">9</a></span></div>
+   <div class="blk">연락처 · 상담 요청 기록<span class="chs"><a class="ch" href="#c9">9</a></span></div>
+   <div class="blk">결제<span class="chs"><a class="ch" href="#c5">5</a><a class="ch" href="#c12">12</a></span></div>
+   <div class="blk">쓰지 않음<span class="chs"><a class="ch off" href="#c8">8</a></span></div>
+  </div>
+ </div>
+</div></section>
+
+<main class="band" style="padding-top:0"><div class="wrap" id="list"></div></main>
+
+<script>
+{
+const C=[
+[1,'AI 기능을 서비스로 설계하기',[['사용 맥락','대상: 연말정산 직장인 · 간편장부 사업자'],['제공 채널','웹앱'],['동기 처리','간소화 PDF 읽기 · 세액 계산'],['비동기 처리','사진 여러 장 OCR'],['스케줄 실행','업데이트 알림'],['AI 오류 대응','근거 조문 표시 · 확인 화면 · 세무사 상담 창구']]],
+[2,'Google Cloud에 처음 배포하기',[['Cloud Run 배포','내 서버'],['서버에 키 전달','운영자 키(상담 초안용)']]],
+[3,'Cloud Run에서 AI 서비스 운영하기',[['BYOK','상담 채팅의 사용자 API 키'],['최대 인스턴스 · 비용 한도','1~2월 시즌 서버'],['로그 읽기','서버 오류 추적']]],
+[4,'GitHub Actions로 자동 배포하기',[['CI/CD','서버 자동 배포'],['배포 권한(WIF)','서버 배포 권한']]],
+[5,'CI 테스트와 staging 환경 만들기',[['테스트','계산 엔진 정답셋'],['페이크 LLM','상담 테스트'],['staging','결제 테스트 모드'],['배포 승인','production 배포']]],
+[6,'Dockerfile로 실행환경 정하기',[['Dockerfile','서버 실행환경']]],
+[7,'한 번 만든 이미지로 배포하기',[['이미지 승격','규칙서 업데이트 배포']]],
+[8,'로드밸런서로 무중단 배포 구성하기',[['Nginx 블루그린','쓰지 않음 (Cloud Run이 맡음)']],1],
+[9,'Cloud Run으로 무중단 배포하기',[['무상태 서버','세무 자료는 PC에 저장'],['데이터베이스 분리','연락처 · 결제 · 상담 요청 기록'],['카나리 · 롤백','시즌 중 배포'],['스타트업 프로브','서버 /health']]],
+[10,'Langfuse로 에이전트 문제 찾기',[['트레이스 계측','상담 단계(분류 · 조항 찾기 · 답 · 근거 검사)'],['속성','귀속연도 · 규칙서 버전'],['속성과 개인정보','실제 서비스는 메타 정보만']]],
+[11,'Langfuse로 에이전트 품질 지키기',[['데이터셋','계산 정답셋 · 상담 질문셋'],['코드 평가자','세액 채점'],['LLM 심사','상담 설명 채점'],['프롬프트 관리','귀속연도별 프롬프트'],['A/B 테스트','상담 말투']]],
+[12,'원가를 계산하고 크레딧 결제 붙이기',[['원가 계산','서버비 · 상담 초안 비용'],['원장','결제 · 상담 요청 기록'],['결제 흐름','유료 버전 · 세무 상담료'],['중복 결제 막기','결제']]],
+[13,'Expo로 휴대폰 앱 만들기',[['Expo 앱','사진 찍기 · 말로 넣기'],['앱에 넣으면 안 되는 값','사용자 API 키']]],
+[14,'Expo 앱 빌드하고 출시 준비하기',[['빌드 · 스토어 제출','휴대폰 앱 출시'],['출시 준비 점검','개인정보처리방침 · AI 전송 동의 · 자료 삭제 · AI 답 신고']]],
+[15,'로그와 피드백으로 에이전트 개선하기',[['피드백','확인 화면에서 고친 칸'],['개선 사이클','정답셋 추가 → 재실험']]]
+];
+document.getElementById('list').innerHTML=C.map(([n,t,rows,skip])=>`<section class="c${skip?' skip':''}" id="c${n}"><div class="head"><span class="n">${n}</span><h2>${t}</h2></div><div class="rows">${rows.map(([k,p])=>`<div class="r"><div class="k">${k}</div><div class="a"><span>→</span></div><div class="p">${p}</div></div>`).join('')}</div></section>`).join('');
+}
+</script>
+</body>
+</html>
